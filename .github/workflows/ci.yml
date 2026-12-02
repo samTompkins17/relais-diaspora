@@ -147,10 +147,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Scan for exposed secrets
-        uses: gitleaks/gitleaks-action@v2
+      - name: Install Gitleaks
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.24.3
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          echo "/tmp" >> "$GITHUB_PATH"
+
+      - name: Scan Git history for exposed secrets
+        run: gitleaks git --redact --exit-code 1 --report-format sarif --report-path results.sarif .
 
   containers:
     name: Docker - Build & Trivy Scan
@@ -195,7 +201,7 @@ jobs:
           tags: relais-diaspora-simulator:ci
 
       - name: Trivy scan (backend)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.29.0
         with:
           image-ref: relais-diaspora-backend:ci
           format: table
@@ -204,7 +210,7 @@ jobs:
           severity: CRITICAL,HIGH
 
       - name: Trivy scan (frontend)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.29.0
         with:
           image-ref: relais-diaspora-frontend:ci
           format: table
@@ -213,7 +219,7 @@ jobs:
           severity: CRITICAL,HIGH
 
       - name: Trivy scan (simulator)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.29.0
         with:
           image-ref: relais-diaspora-simulator:ci
           format: table
