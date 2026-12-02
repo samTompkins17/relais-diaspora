@@ -53,7 +53,20 @@ Les tests automatisés devront vérifier les accès interdits.
 - Gestion des secrets par variables d’environnement.
 - Analyse des dépôts avec Gitleaks.
 
-### 3.4 Sécurisation de l’infrastructure
+### 3.4 Signature des webhooks du simulateur de paiement
+
+Les webhooks du simulateur utilisent HMAC-SHA256. La signature est l'hexadécimal
+minuscule de `HMAC-SHA256(secret, timestamp + "." + raw_body)` et est transmise
+dans `X-Webhook-Signature` sous la forme `sha256=<signature>`. `timestamp` est
+l'horodatage Unix en secondes transmis dans `X-Webhook-Timestamp`. Le serveur
+rejette les signatures dont l'horodatage diffère de plus de 300 secondes et
+compare les signatures en temps constant. Le secret provient de la configuration
+de déploiement, jamais du dépôt ni du corps de la requête.
+
+Les événements sont dédupliqués par `event_id` ; un rejeu valide renvoie une
+réponse de succès sans répéter les effets métier.
+
+### 3.5 Sécurisation de l’infrastructure
 
 L’application sera déployée dans trois réseaux Docker distincts :
 

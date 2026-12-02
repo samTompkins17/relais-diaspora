@@ -1,0 +1,54 @@
+---
+title: MLD Relais Diaspora - identite-fichiers
+config:
+  theme: neutral
+---
+erDiagram
+    direction LR
+    users {
+        bigint id PK
+        varchar role
+        varchar pseudonyme
+        varchar email UK
+        varchar telephone
+        varchar mot_de_passe_hash
+        varchar statut
+        timestamp consentement_at
+    }
+    intervenant_profiles {
+        bigint user_id PK,FK
+        varchar type
+        varchar statut
+        varchar motif_rejet
+        bigint piece_fictive FK,UK
+        bigint valide_par FK
+        timestamp valide_at
+    }
+    files {
+        bigint id PK
+        bigint proprietaire_id FK
+        varchar chemin
+        varchar mime
+        int taille
+        varchar type
+    }
+    push_subscriptions {
+        bigint id PK
+        bigint user_id FK
+        varchar endpoint
+        varchar cle_p256dh
+        varchar cle_auth
+        timestamp cree_at
+    }
+    users ||--o| intervenant_profiles : "user_id (0,1) - (1,1)"
+    users |o--o{ intervenant_profiles : "valide_par (0,N) - (0,1)"
+    users ||--o{ files : "proprietaire_id (0,N) - (1,1)"
+    users ||--o{ push_subscriptions : "user_id (0,N) - (1,1)"
+    files |o--o| intervenant_profiles : "piece_fictive (0,1) - (0,1)"
+
+%% Cardinalités Merise : (min,max) côté entité liée ; (min,max) côté entité de départ.
+%% Valeurs admises : (0,0), (0,1), (1,1), (0,N), (1,N). (1,0) est incohérent en min/max.
+
+%% Valeurs (alignées sur l'OpenAPI v1.2.0) :
+%% intervenant_profiles.statut : en_attente | valide | rejete ; motif_rejet obligatoire si rejete ; type : livreur | prestataire | gardien
+%% files.type : piece_identite | preuve_etape | recu_achat

@@ -1,0 +1,61 @@
+---
+title: MCD Relais Diaspora - paiement-litiges
+config:
+  theme: neutral
+---
+erDiagram
+    direction LR
+    payments {
+        bigint id PK
+        int montant_xof
+        varchar etat
+        varchar cle_idempotence UK
+        varchar ref_prestataire
+        timestamp delai_litige_at
+        timestamp confirme_client_at
+        timestamp confirme_intervenant_at
+    }
+    ledger_entries {
+        bigint id PK
+        varchar type
+        int montant_xof
+        varchar reference
+        timestamp cree_at
+    }
+    disputes {
+        bigint id PK
+        text motif
+        varchar etat
+        varchar decision
+        timestamp decide_at
+    }
+    webhook_events {
+        bigint id PK
+        varchar event_id UK
+        boolean signature_valide
+        varchar empreinte_payload
+        timestamp recu_at
+        timestamp traite_at
+    }
+    settings {
+        varchar cle PK
+        varchar valeur
+    }
+    construction_milestones {
+        bigint id PK
+    }
+    missions {
+        bigint id PK
+    }
+    users {
+        bigint id PK
+    }
+    missions ||--o{ payments : "PAYER (0,N) - (1,1)"
+    construction_milestones |o--o| payments : "REGLER_JALON (0,1) - (0,1)"
+    payments ||--o{ ledger_entries : "ENREGISTRER (0,N) - (1,1)"
+    payments ||--o{ disputes : "CONTESTER (0,N) - (1,1)"
+    users ||--o{ disputes : "OUVRIR (0,N) - (1,1)"
+    users |o--o{ disputes : "TRANCHER (0,N) - (0,1)"
+
+%% Cardinalités Merise : (min,max) côté entité liée ; (min,max) côté entité de départ.
+%% Valeurs admises : (0,0), (0,1), (1,1), (0,N), (1,N). (1,0) est incohérent en min/max.

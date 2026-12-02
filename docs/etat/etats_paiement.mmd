@@ -7,9 +7,10 @@ stateDiagram-v2
     [*] --> Initie : Client initie le paiement
     Initie --> AttenteFonds : OTP validé / demande prestataire
     AttenteFonds --> Sequestre : Webhook valide / fonds reçus
+    AttenteFonds --> Echec : Webhook valide / paiement échoué
 
     Sequestre --> AttenteConfirmation : Livraison validée / délai de litige démarré
-    AttenteConfirmation --> VersementEnvoye : Client confirme / aucun litige dans le délai
+    AttenteConfirmation --> VersementEnvoye : Client confirme la réception
     VersementEnvoye --> Cloture : Intervenant confirme la réception
 
     AttenteConfirmation --> Litige : Client ouvre un litige dans le délai
@@ -18,6 +19,7 @@ stateDiagram-v2
 
     Cloture --> [*]
     Rembourse --> [*]
+    Echec --> [*]
 
     note right of Initie
       La clé d'idempotence protège
@@ -29,6 +31,11 @@ stateDiagram-v2
       du prestataire via webhook signé.
     end note
 
+    note right of Echec
+      Une nouvelle tentative crée un nouveau paiement
+      avec une nouvelle clé d'idempotence.
+    end note
+
     note right of Sequestre
       Les fonds sont conservés.
       Le journal ledger_entries est écrit
@@ -38,6 +45,8 @@ stateDiagram-v2
     note right of AttenteConfirmation
       Le délai de litige est de 72 h
       selon le paramétrage indiqué dans le DDD.
+      Son expiration seule ne déclenche pas
+      le versement ; sans confirmation, le paiement reste en attente.
     end note
 
     note right of Litige

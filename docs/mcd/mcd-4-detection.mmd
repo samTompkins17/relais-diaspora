@@ -1,5 +1,5 @@
 ---
-title: MLD Relais Diaspora - detection
+title: MCD Relais Diaspora - detection
 config:
   theme: neutral
 ---
@@ -7,7 +7,6 @@ erDiagram
     direction LR
     detection_logs {
         bigint id PK
-        bigint user_id FK
         varchar source
         json regles_declenchees
         decimal score
@@ -17,15 +16,16 @@ erDiagram
     alerts {
         bigint id PK
         varchar type
-        bigint detection_log_id FK,UK
         varchar statut
-        bigint traite_par FK
         varchar decision
         timestamp traite_at
     }
     users {
         bigint id PK
     }
-    users ||--o{ detection_logs : "user_id (0,N) - (1,1)"
-    detection_logs ||--o| alerts : "detection_log_id (0,1) - (1,1)"
-    users |o--o{ alerts : "traite_par (0,N) - (0,1)"
+    users ||--o{ detection_logs : "ANALYSER (0,N) - (1,1)"
+    detection_logs ||--o| alerts : "DECLENCHER (0,1) - (1,1)"
+    users |o--o{ alerts : "TRAITER (0,N) - (0,1)"
+
+%% Cardinalités Merise : (min,max) côté entité liée ; (min,max) côté entité de départ.
+%% Valeurs admises : (0,0), (0,1), (1,1), (0,N), (1,N). (1,0) est incohérent en min/max.

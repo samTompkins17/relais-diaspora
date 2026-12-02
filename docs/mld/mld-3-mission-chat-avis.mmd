@@ -61,3 +61,7 @@ erDiagram
     users ||--o{ messages : "expediteur_id (0,N) - (1,1)"
     missions ||--o{ reviews : "mission_id (0,N) - (1,1)"
     users ||--o{ reviews : "auteur_id (0,N) - (1,1)"
+
+%% Cardinalités Merise : (min,max) côté entité liée ; (min,max) côté entité de départ.
+%% Valeurs admises : (0,0), (0,1), (1,1), (0,N), (1,N). (1,0) est incohérent en min/max.
+%% Client de la mission = requests.client_id ; intervenant = offers.intervenant_id.

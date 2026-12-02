@@ -15,7 +15,7 @@ Corrections par rapport au PDF initial : litige, rejet d'intervenant, avis (S), 
 10. Mission attribuée, code de remise donné au client
 11. Chat / appel audio
 12. Initiation du paiement (OTP)
-13. **[+]** Si échec : relancer le paiement (clé d'idempotence, pas de doublon)
+13. **[+]** Si échec prestataire : le paiement passe à `echec` ; créer une nouvelle tentative avec une nouvelle clé d'idempotence
 14. Fonds séquestrés
 15. Suivi des étapes et des preuves
 16. Livraison, remise du code sur place
@@ -70,16 +70,16 @@ Corrections par rapport au PDF initial : litige, rejet d'intervenant, avis (S), 
 | Situation | Comportement proposé |
 | --- | --- |
 | Aucune offre | notification au client, modification ou annulation |
-| Paiement échoué | relance avec la même clé d'idempotence |
+| Paiement échoué | le paiement passe à `echec` ; une nouvelle tentative crée un paiement avec une nouvelle clé d'idempotence |
 | Webhook rejoué ou signature invalide | ignoré (event_id unique), journalisé |
 | Code de remise erroné | tentatives limitées, alerte au-delà |
 | Contact échangé dans le chat | message masqué, detection_log, alerte au responsable |
 | Litige après 72 h | refusé |
+| Silence du client après 72 h | pas de versement automatique ; paiement maintenu en attente de confirmation |
 
 ## 7. Points à trancher
-- **Code de remise** : stocké en hash seulement, donc impossible à réafficher. Soit affichage unique à l'attribution, soit régénération à la demande.
+- **Code de remise** : stocké uniquement sous forme de hash. Le client le reçoit une fois à l'attribution ; avant la livraison, il peut demander sa régénération, ce qui invalide immédiatement l'ancien code. Chaque nouveau code n'est renvoyé qu'une fois.
 - **Qui saisit le code** : j'ai retenu que le client le remet sur place et que l'intervenant le saisit (cohérent avec "validation du code" côté intervenant).
-- **Silence du client après 72 h** : j'ai supposé une confirmation automatique, à valider.
-- **États de `payments`** (initié, séquestré, versé, remboursé, en litige, clôturé) : mes propositions, le DDD ne les liste pas.
+- **États de `payments`** : le DDD ne les énumère pas ; le contrat OpenAPI et le diagramme d'états précisent les statuts utilisés.
 - **Appel audio** : absent du DDD, à préciser ou à retirer.
 - **Reçu final** : généré à la volée depuis `payments` et `ledger_entries`, sans table.
