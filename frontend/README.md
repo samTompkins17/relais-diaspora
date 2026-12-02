@@ -84,7 +84,9 @@ La pile Docker sert le frontend et achemine `/api` depuis Nginx vers Laravel. Ce
 
 ## Contrat fonctionnel prévu
 
-OpenAPI décrit notamment l'authentification, les fichiers, les demandes, les offres, les missions, les paiements, les litiges, les messages et les appels. Avant de coder une intégration, consultez le schéma de la route exacte et vérifiez son implémentation backend.
+OpenAPI décrit notamment l'authentification, les fichiers, les demandes, les offres, les missions, les avis, les paiements, les litiges, les messages et les appels. Pour afficher les avis d'un intervenant, le contrat prévoit `GET /api/v1/intervenants/{id}/reviews` avec une liste paginée, le pseudonyme public de l'auteur, les notes/commentaires et un résumé (moyenne et nombre d'avis). La création est prévue par `POST /api/v1/missions/{id}/reviews`; l'intervenant évalué est déduit de l'offre liée à la mission.
+
+Ces opérations sont décrites dans le contrat cible, mais ne sont pas encore implémentées côté backend ni intégrées dans l'interface. Avant de coder une intégration, consultez le schéma de la route exacte et vérifiez son implémentation backend.
 
 Les exigences de conception à conserver lors de l'implémentation comprennent :
 

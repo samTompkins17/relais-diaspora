@@ -105,6 +105,8 @@ La suite actuelle est minimale et contient les tests d'exemple Laravel; elle ne 
 
 Les ADR du dossier [../docs/adr/](../docs/adr/) visent un monolithe modulaire API-first, avec Laravel, PostgreSQL, Redis et Sanctum. Le contrat API versionné est dans [../docs/openapi.yaml](../docs/openapi.yaml). Les modèles relationnels et les scénarios sont documentés dans [../docs/](../docs/).
 
+Pour les avis, le contrat cible prévoit `POST /api/v1/missions/{id}/reviews` pour en déposer un sur l'intervenant lié à la mission, puis `GET /api/v1/intervenants/{id}/reviews` pour les consulter avec pagination et résumé des notes. L'intervenant cible est déterminé par l'offre de la mission; l'identifiant n'est pas fourni par le client dans la requête. Ces routes et la table métier `reviews` ne sont pas encore implémentées dans le backend.
+
 Lors de l'implémentation :
 
 1. Vérifiez si une route, migration, règle d'autorisation ou un modèle existe déjà avant d'en ajouter un.

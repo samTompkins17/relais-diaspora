@@ -62,11 +62,13 @@ Les services Reverb, LiveKit, le WAF et le simulateur de paiement apparaissent d
 Depuis la racine du dépôt :
 
 ```powershell
-Copy-Item .env.docker.example .env
+if (-not (Test-Path .env)) {
+  Copy-Item .env.docker.example .env
+}
 docker compose up --build
 ```
 
-La copie du fichier `.env` est facultative pour un démarrage local simple, car Compose fournit des valeurs de développement par défaut. Le fichier d'exemple permet de les personnaliser. **Ces valeurs ne sont pas adaptées à la production.**
+La copie du fichier `.env` est facultative pour un démarrage local simple, car Compose fournit des valeurs de développement par défaut. La condition ci-dessus évite d'écraser un `.env` déjà personnalisé. Le fichier d'exemple permet de régler les paramètres locaux. **Ces valeurs ne sont pas adaptées à la production.**
 
 | Adresse | Utilisation |
 |---|---|
@@ -121,6 +123,7 @@ Le serveur Vite n'a pas de proxy API défini dans sa configuration actuelle. Lor
 ## Contrat API et conception
 
 - [OpenAPI](docs/openapi.yaml) décrit l'API cible sous `/api/v1`.
+- Les avis prévus sont créés via `POST /missions/{id}/reviews` et consultés par intervenant via `GET /intervenants/{id}/reviews` (liste paginée et résumé des notes). Ces opérations restent dans le contrat cible tant qu'elles ne sont pas implémentées dans Laravel.
 - Les [ADR](docs/adr/) consignent les décisions d'architecture, de stockage et d'authentification.
 - Les dossiers `docs/mcd/`, `docs/mld/`, `docs/etat/`, `docs/sequences/` et `docs/cas_d_utilisation/` contiennent les modèles et parcours de conception.
 

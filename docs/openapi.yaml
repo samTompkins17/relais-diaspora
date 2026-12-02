@@ -14,36 +14,25 @@ info:
     toutes les routes métier soient déjà disponibles dans l'API Laravel.
 
 servers:
-  - url: http://127.0.0.1/api/v1
+  - url: http://localhost/api/v1
     description: Environnement local (via Nginx / Docker)
-  - url: http://127.0.0.1:8000/api/v1
+  - url: http://localhost:8000/api/v1
     description: Environnement local (serveur Artisan direct)
 
 tags:
   - name: Authentification
-    description: Inscription, connexion, profil et vérification des intervenants.
   - name: Fichiers
-    description: Téléversement privé et téléchargement soumis aux droits sur la ressource.
   - name: Demandes
-    description: Publication, consultation et gestion des demandes de services.
   - name: Offres
-    description: Propositions des intervenants et sélection de l'offre par le client.
   - name: Missions
-    description: Exécution, preuves, livraison, code de remise, avis et jalons.
+  - name: Intervenants
   - name: Messagerie
-    description: Messages liés aux missions, filtrés avant diffusion.
   - name: Appels
-    description: Génération de jetons temporaires pour les appels audio LiveKit.
   - name: Paiements
-    description: Initiation, suivi, séquestre, versement et reçus de paiement.
   - name: Litiges
-    description: Ouverture, consultation et résolution des litiges de paiement.
   - name: Modération
-    description: Vérification des intervenants et traitement des alertes.
   - name: Administration
-    description: Gestion des comptes, des rôles et des paramètres de la plateforme.
   - name: Webhooks
-    description: Notifications serveur-à-serveur du prestataire de paiement.
 
 security:
   - bearerAuth: []
@@ -52,7 +41,6 @@ paths:
 
   /auth/register:
     post:
-      operationId: registerUser
       tags: [Authentification]
       summary: Créer un compte (client ou intervenant)
       security: []
@@ -76,7 +64,6 @@ paths:
 
   /auth/login:
     post:
-      operationId: loginUser
       tags: [Authentification]
       summary: Connecter un utilisateur
       security: []
@@ -87,22 +74,21 @@ paths:
             schema:
               $ref: '#/components/schemas/LoginRequest'
       responses:
-        '200':
-          description: Connexion réussie
+        '202':
+          description: OTP envoyé
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthResponse'
+                $ref: '#/components/schemas/OtpChallenge'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-
+      description: Vérifie l'e-mail et le mot de passe, puis envoie un code OTP simulé (TTL 5 min dans Redis). La connexion se termine par `POST /auth/verify-otp`.
   /auth/logout:
     post:
-      operationId: logoutUser
       tags: [Authentification]
       summary: Révoquer le jeton Sanctum courant
       responses:
@@ -113,7 +99,6 @@ paths:
 
   /auth/me:
     get:
-      operationId: getCurrentUser
       tags: [Authentification]
       summary: Récupérer le profil de l'utilisateur connecté
       responses:
@@ -128,7 +113,6 @@ paths:
 
   /intervenants/verification-document:
     post:
-      operationId: submitIntervenantVerification
       tags: [Authentification]
       summary: Déposer la pièce justificative d'un intervenant
       description: |
@@ -154,9 +138,61 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 
+  /intervenants/{id}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Intervenants]
+      summary: Lister les avis d'un intervenant
+      description: |
+        `id` correspond à `IntervenantProfile.user_id`. Les avis sont associés à
+        l'intervenant via l'offre liée à la mission. Le résumé porte sur tous ses
+        avis, indépendamment de la page retournée.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Avis paginés et statistiques globales de l'intervenant
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta, summary]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Review'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+                  summary:
+                    type: object
+                    required: [average_rating, review_count]
+                    properties:
+                      average_rating:
+                        type: [number, 'null']
+                        minimum: 0
+                        maximum: 5
+                        description: Null si aucun avis n'a encore été publié.
+                      review_count:
+                        type: integer
+                        minimum: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /files:
     post:
-      operationId: uploadFile
       tags: [Fichiers]
       summary: Téléverser un fichier sur le stockage privé
       description: |
@@ -199,7 +235,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     get:
-      operationId: downloadFile
       tags: [Fichiers]
       summary: Télécharger un fichier privé
       description: |
@@ -223,7 +258,6 @@ paths:
 
   /requests:
     get:
-      operationId: listRequests
       tags: [Demandes]
       summary: Lister les demandes accessibles
       description: |
@@ -266,7 +300,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
 
     post:
-      operationId: createRequest
       tags: [Demandes]
       summary: Publier une demande
       requestBody:
@@ -294,7 +327,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     get:
-      operationId: getRequest
       tags: [Demandes]
       summary: Consulter le détail d'une demande
       description: |
@@ -315,12 +347,38 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+    patch:
+      tags:
+        - Demandes
+      summary: Modifier une demande sans offre (client)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRequest'
+      responses:
+        '200':
+          description: Demande modifiée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /requests/{id}/cancel:
     parameters:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: cancelRequest
       tags: [Demandes]
       summary: Annuler une demande (si aucune exécution démarrée)
       responses:
@@ -344,7 +402,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     get:
-      operationId: listRequestOffers
       tags: [Offres]
       summary: Lister les offres reçues sur une demande
       responses:
@@ -368,7 +425,6 @@ paths:
           $ref: '#/components/responses/NotFound'
 
     post:
-      operationId: createRequestOffer
       tags: [Offres]
       summary: Proposer une offre sur une demande
       requestBody:
@@ -400,7 +456,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: acceptOffer
       tags: [Offres]
       summary: Accepter une offre et créer la mission
       description: |
@@ -426,7 +481,6 @@ paths:
 
   /missions:
     get:
-      operationId: listMissions
       tags: [Missions]
       summary: Lister les missions de l'utilisateur authentifié
       parameters:
@@ -464,7 +518,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     get:
-      operationId: getMission
       tags: [Missions]
       summary: Consulter le détail d'une mission et ses étapes
       responses:
@@ -486,7 +539,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: createMissionStep
       tags: [Missions]
       summary: Déclarer une étape de mission
       description: |
@@ -523,14 +575,10 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: deliverMission
       tags: [Missions]
       summary: Valider la livraison avec le code de remise
-      description: |
-        L'intervenant saisit le code de remise communiqué sur place par le client.
-        Le hash du code est vérifié et consommé à usage unique (`en_route` -> `livree`),
-        ce qui fait passer le paiement séquestré en `attente_confirmation` et
-        démarre la fenêtre de litige (72 h par défaut).
+      description: |-
+        L'intervenant saisit le code de remise communiqué sur place par le client. Le hash du code est vérifié et consommé à usage unique (`en_route` -> `livree`). Le paiement reste `sequestre` : les fonds ne sont versés qu'après la confirmation du client (`POST /payments/{id}/confirm-client`).
       requestBody:
         required: true
         content:
@@ -562,9 +610,11 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: createMissionReview
       tags: [Missions]
-      summary: Déposer un avis sur une mission clôturée (fonctionnalité S)
+      summary: Déposer un avis sur l'intervenant d'une mission clôturée (fonctionnalité S)
+      description: |
+        L'intervenant évalué est déduit de l'offre liée à la mission. Son identifiant
+        n'est pas accepté dans le corps de la requête.
       requestBody:
         required: true
         content:
@@ -594,7 +644,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     get:
-      operationId: listMissionMessages
       tags: [Messagerie]
       summary: Consulter les messages d'une mission
       responses:
@@ -618,7 +667,6 @@ paths:
           $ref: '#/components/responses/NotFound'
 
     post:
-      operationId: sendMissionMessage
       tags: [Messagerie]
       summary: Envoyer un message
       description: |
@@ -655,7 +703,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: createMissionCallToken
       tags: [Appels]
       summary: Générer un jeton temporaire d'appel audio LiveKit
       description: |
@@ -678,7 +725,6 @@ paths:
 
   /payments:
     post:
-      operationId: createPayment
       tags: [Paiements]
       summary: Initier un paiement simulé (avec idempotence et génération OTP)
       description: |-
@@ -689,6 +735,7 @@ paths:
         `payment_failed`, une nouvelle tentative crée un nouveau paiement avec
         une nouvelle clé.
 
+        Après un paiement à l'état `echec`, une nouvelle tentative crée un nouveau paiement avec une nouvelle `Idempotency-Key`.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -733,7 +780,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: verifyPaymentOtp
       tags: [Paiements]
       summary: Valider le code OTP pour soumettre le paiement au prestataire simulé
       description: |
@@ -770,16 +816,10 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: confirmPaymentByClient
       tags: [Paiements]
-      summary: Confirmation de réception par le client
-      description: |
-        Le client confirme la bonne réception de la livraison (`attente_confirmation`
-        -> `versement_envoye`), renseigne `confirmed_client_at` et déclenche
-        l'écriture financière immuable de sortie dans `ledger_entries`.
-        L'expiration du délai de litige, à elle seule, ne déclenche pas le
-        versement : sans confirmation du client, le paiement reste en
-        `attente_confirmation`.
+      summary: Confirmation de la remise par le client
+      description: |-
+        Le client valide la remise (paiement `sequestre` et mission `livree`) : le paiement passe à `versement_envoye`, `confirmed_client_at` est renseigné, la mission passe à `confirmee` et l'écriture de sortie est créée dans `ledger_entries`. Une fois le versement accepté par le prestataire simulé, le paiement passe à `attente_confirmation` et `confirmation_deadline_at` est posée. Sans confirmation du client, les fonds restent séquestrés ; le client peut contester via un litige.
       responses:
         '200':
           description: Confirmation client enregistrée et versement déclenché
@@ -801,12 +841,10 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: confirmPaymentByIntervenant
       tags: [Paiements]
       summary: Confirmation de réception du versement par l'intervenant
-      description: |
-        L'intervenant confirme avoir reçu les fonds (`versement_envoye` -> `cloture`),
-        renseigne `confirmed_intervenant_at` et clôture la mission associée.
+      description: |-
+        L'intervenant vérifie son compte et confirme la réception (`attente_confirmation` -> `cloture`) : `confirmed_intervenant_at` est renseigné, la mission est clôturée (`closed_at`), la demande passe à `terminee` et le reçu devient disponible.
       responses:
         '200':
           description: Paiement clôturé
@@ -828,7 +866,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     get:
-      operationId: getPaymentReceipt
       tags: [Paiements]
       summary: Générer le reçu final d'un paiement clôturé
       description: |
@@ -859,14 +896,13 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: createPaymentDispute
       tags: [Litiges]
-      summary: Ouvrir un litige sur un paiement (dans le délai de 72 h)
-      description: |
-        Autorisé uniquement pour le client lorsque le paiement est au statut
-        `attente_confirmation` et que `now() < dispute_deadline_at`.
-        Gèle le versement et passe le paiement à `litige`. La fin du délai sans
-        confirmation client ni litige ne libère pas automatiquement les fonds.
+      summary: Ouvrir un litige sur un paiement (contestation du client ou non-reçu de l'intervenant)
+      description: |-
+        Deux cas, issus du cahier des charges :
+        - le **client** conteste tant que le paiement est `sequestre` ;
+        - l'**intervenant** déclare un versement non reçu lorsque le paiement est `attente_confirmation` et que `now() >= confirmation_deadline_at` (72 h par défaut).
+        Le litige gèle le paiement (`litige`). Un responsable décide ensuite du versement ou du remboursement.
       requestBody:
         required: true
         content:
@@ -887,7 +923,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Délai de litige expiré ou statut du paiement incompatible
+          description: Statut du paiement incompatible, ou délai de confirmation pas encore dépassé pour un non-reçu
           content:
             application/json:
               schema:
@@ -897,7 +933,6 @@ paths:
 
   /disputes:
     get:
-      operationId: listDisputes
       tags: [Litiges]
       summary: Lister les litiges (responsable)
       parameters:
@@ -937,7 +972,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     get:
-      operationId: getDispute
       tags: [Litiges]
       summary: Consulter un litige et ses pièces (responsable)
       responses:
@@ -959,13 +993,10 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: resolveDispute
       tags: [Litiges]
       summary: Trancher un litige (responsable)
-      description: |
-        Enregistre la décision (`versement` vers l'intervenant ou `remboursement`
-        au client), crée l'écriture immuable dans `ledger_entries` et met à jour
-        le statut du paiement (`versement_envoye` ou `rembourse`).
+      description: |-
+        Enregistre la décision (`versement` vers l'intervenant, ou `remboursement` au client) et crée l'écriture immuable dans `ledger_entries`. `versement` fait passer le paiement à `versement_envoye` (puis `attente_confirmation` après l'envoi) ; `remboursement` le fait passer à `rembourse`.
       requestBody:
         required: true
         content:
@@ -992,7 +1023,6 @@ paths:
 
   /moderation/intervenants:
     get:
-      operationId: listIntervenantVerifications
       tags: [Modération]
       summary: Lister les dossiers d'intervenants à valider (responsable)
       parameters:
@@ -1033,7 +1063,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: decideIntervenantVerification
       tags: [Modération]
       summary: Valider ou rejeter un intervenant (responsable)
       requestBody:
@@ -1060,7 +1089,6 @@ paths:
 
   /moderation/alerts:
     get:
-      operationId: listModerationAlerts
       tags: [Modération]
       summary: Lister les alertes de détection de contacts (responsable)
       parameters:
@@ -1101,7 +1129,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     post:
-      operationId: decideModerationAlert
       tags: [Modération]
       summary: Traiter une alerte de modération (responsable)
       requestBody:
@@ -1130,7 +1157,6 @@ paths:
 
   /admin/users:
     get:
-      operationId: listAdminUsers
       tags: [Administration]
       summary: Lister les utilisateurs (administrateur)
       parameters:
@@ -1174,7 +1200,6 @@ paths:
       - $ref: '#/components/parameters/ResourceId'
 
     patch:
-      operationId: updateAdminUser
       tags: [Administration]
       summary: Modifier le rôle ou le statut d'un utilisateur (administrateur)
       requestBody:
@@ -1201,7 +1226,6 @@ paths:
 
   /admin/settings:
     get:
-      operationId: getAdminSettings
       tags: [Administration]
       summary: Consulter les paramètres de la plateforme (administrateur)
       responses:
@@ -1223,7 +1247,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
 
     patch:
-      operationId: updateAdminSettings
       tags: [Administration]
       summary: Mettre à jour un paramètre global (administrateur)
       requestBody:
@@ -1248,34 +1271,24 @@ paths:
 
   /webhooks/psp:
     post:
-      operationId: receivePspWebhook
       tags: [Webhooks]
       summary: Recevoir une notification du simulateur de paiement
       description: |
-        Endpoint serveur-à-serveur du simulateur. La signature est un HMAC-SHA256
-        hexadécimal du message ASCII `{timestamp}.{raw_body}`. `timestamp` est
-        l'horodatage Unix en secondes transmis dans `X-Webhook-Timestamp` et
-        `raw_body` correspond exactement aux octets reçus, sans re-sérialisation.
-        Les horodatages à plus de 300 secondes de l'heure serveur sont rejetés.
-        La clé HMAC provient d'un secret de déploiement. La comparaison de
-        signature est en temps constant. Le traitement est idempotent via
-        `event_id` ; un événement déjà traité reçoit `200` sans répéter ses effets.
+        Endpoint serveur à serveur.
+        La signature (`X-Webhook-Signature`) est vérifiée avant traitement. Les
+        documents du projet ne définissent pas l'algorithme, l'encodage, le
+        contenu signé ni une fenêtre d'horodatage ; ces paramètres doivent être
+        convenus avec le prestataire avant l'implémentation.
+        Le traitement est idempotent via `event_id` (verrou Redis + contrainte
+        unique `webhook_events.event_id` en PostgreSQL).
       security: []
       parameters:
-        - name: X-Webhook-Timestamp
-          in: header
-          required: true
-          description: Horodatage Unix en secondes, signé avec le corps brut.
-          schema:
-            type: integer
-            minimum: 1
         - name: X-Webhook-Signature
           in: header
           required: true
-          description: HMAC-SHA256 hexadécimal, préfixé par `sha256=`.
+          description: Format fourni par le prestataire de paiement.
           schema:
             type: string
-            pattern: '^sha256=[0-9a-f]{64}$'
       requestBody:
         required: true
         content:
@@ -1286,7 +1299,7 @@ paths:
         '200':
           description: Notification traitée ou déjà traitée (idempotence)
         '401':
-          description: Signature absente/invalide ou horodatage hors tolérance
+          description: Signature absente ou invalide
           content:
             application/json:
               schema:
@@ -1298,15 +1311,10 @@ paths:
     parameters:
       - $ref: '#/components/parameters/ResourceId'
     post:
-      operationId: regenerateDeliveryCode
       tags:
         - Missions
       summary: Régénérer le code de remise (client)
-      description: |
-        Réservé au client propriétaire de la mission. Invalide immédiatement
-        l'ancien code et renvoie le nouveau en clair une seule fois. Disponible
-        tant que la mission n'est pas livrée ; l'ancien code ne peut plus être
-        utilisé après la régénération.
+      description: Invalide l'ancien code et renvoie le nouveau en clair, une seule fois. Possible tant que la mission n'est pas livrée.
       responses:
         '200':
           description: Nouveau code
@@ -1333,7 +1341,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/ResourceId'
     get:
-      operationId: listRequestMilestones
       tags:
         - Demandes
       summary: Lister les jalons d'une demande de construction
@@ -1361,7 +1368,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/ResourceId'
     post:
-      operationId: validateMilestone
       tags:
         - Missions
       summary: Valider un jalon payé (client)
@@ -1385,7 +1391,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/ResourceId'
     get:
-      operationId: getPayment
       tags:
         - Paiements
       summary: Consulter l'état d'un paiement
@@ -1402,6 +1407,69 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /auth/verify-otp:
+    post:
+      tags:
+        - Authentification
+      summary: Valider le code OTP de connexion
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyLoginOtp'
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /moderation/missions:
+    get:
+      tags:
+        - Modération
+      summary: Superviser les missions (responsable)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/MissionStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Liste paginée des missions
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Mission'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
 
   securitySchemes:
@@ -1955,7 +2023,7 @@ components:
 
     Review:
       type: object
-      required: [id, mission_id, author_id, rating, created_at]
+      required: [id, mission_id, author_id, author_pseudonym, intervenant_id, rating, created_at]
       properties:
         id:
           type: integer
@@ -1963,6 +2031,14 @@ components:
           type: integer
         author_id:
           type: integer
+        author_pseudonym:
+          type: string
+          readOnly: true
+          description: Pseudonyme public de l'auteur de l'avis.
+        intervenant_id:
+          type: integer
+          readOnly: true
+          description: Identifiant utilisateur de l'intervenant évalué, déduit de l'offre de la mission.
         rating:
           type: integer
         comment:
@@ -2053,12 +2129,12 @@ components:
         - attente_fonds
         - echec
         - sequestre
-        - attente_confirmation
         - versement_envoye
+        - attente_confirmation
         - cloture
         - litige
         - rembourse
-
+      description: "Ordre du cahier des charges : initié, attente fonds, séquestré, versement envoyé (le client a validé la remise), attente confirmation (l'intervenant vérifie son compte), clôturé. `echec`, `litige` et `rembourse` sont hors flux nominal."
     Payment:
       type: object
       required: [id, mission_id, amount, currency, status]
@@ -2079,9 +2155,6 @@ components:
           $ref: '#/components/schemas/PaymentStatus'
         provider_reference:
           type: [string, 'null']
-        dispute_deadline_at:
-          type: [string, 'null']
-          format: date-time
         confirmed_client_at:
           type: [string, 'null']
           format: date-time
@@ -2089,6 +2162,12 @@ components:
           type: [string, 'null']
           format: date-time
 
+        confirmation_deadline_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Posée à l'entrée en `attente_confirmation` (délai paramétrable, 72 h par défaut). Après cette date, l'intervenant peut ouvrir un litige « non reçu ».
     LedgerEntry:
       type: object
       required: [id, payment_id, type, amount, reference, created_at]
@@ -2336,6 +2415,69 @@ components:
             - string
             - 'null'
           format: date-time
+    OtpChallenge:
+      type: object
+      required:
+        - challenge_id
+        - expires_at
+      properties:
+        challenge_id:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+    VerifyLoginOtp:
+      type: object
+      required:
+        - challenge_id
+        - otp_code
+      properties:
+        challenge_id:
+          type: string
+        otp_code:
+          type: string
+          minLength: 4
+          maxLength: 10
+    UpdateRequest:
+      type: object
+      description: Tous les champs sont optionnels.
+      properties:
+        title:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+        location:
+          type: string
+          maxLength: 255
+        deadline:
+          type: string
+          format: date-time
+        budget_max:
+          type: integer
+          minimum: 0
+        category:
+          type: string
+          maxLength: 100
+        appointment_at:
+          type: string
+          format: date-time
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        address:
+          type: string
+          maxLength: 255
+        quote_amount:
+          type: integer
+          minimum: 1
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestItem'
   responses:
     Unauthorized:
       description: Authentification requise ou jeton/signature invalide

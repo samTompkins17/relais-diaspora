@@ -38,7 +38,7 @@ services:
   # RÉSEAU EDGE : seuls WAF et LiveKit publient des ports vers l'hôte
   # ===========================================================================
   waf:
-    image: owasp/modsecurity-crs:4.25-lts-nginx
+    image: owasp/modsecurity-crs:4.25.2-nginx-lts
     ports:
       - "80:8080"
       - "443:8443"
