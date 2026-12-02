@@ -1,0 +1,228 @@
+---
+title: MLD Relais Diaspora - global (19 tables)
+config:
+  theme: neutral
+---
+erDiagram
+    direction LR
+
+    users {
+        bigint id PK
+        varchar role
+        varchar pseudonyme
+        varchar email UK
+        varchar telephone
+        varchar mot_de_passe_hash
+        varchar statut
+        timestamp consentement_at
+    }
+
+    intervenant_profiles {
+        bigint user_id PK,FK
+        varchar type
+        bigint piece_fictive FK,UK
+        bigint valide_par FK
+        timestamp valide_at
+    }
+
+    files {
+        bigint id PK
+        bigint proprietaire_id FK
+        varchar chemin
+        varchar mime
+        int taille
+        varchar type
+    }
+
+    push_subscriptions {
+        bigint id PK
+        bigint user_id FK
+        varchar endpoint
+        varchar cle_p256dh
+        varchar cle_auth
+        timestamp cree_at
+    }
+
+    requests {
+        bigint id PK
+        bigint client_id FK
+        varchar type
+        varchar titre
+        text description
+        varchar lieu
+        timestamp delai
+        int budget_max_xof
+        varchar statut
+        bigint offre_choisie_id FK
+        varchar categorie
+        timestamp rendez_vous_at
+        date periode_debut
+        date periode_fin
+        varchar adresse
+        int devis_xof
+    }
+
+    request_items {
+        bigint request_id PK,FK
+        varchar libelle PK
+        int quantite
+    }
+
+    offers {
+        bigint id PK
+        bigint request_id FK
+        bigint intervenant_id FK
+        int prix_xof
+        int delai_h
+        varchar statut
+    }
+
+    construction_milestones {
+        bigint id PK
+        bigint request_id FK
+        varchar libelle
+        int montant_xof
+        int ordre
+        varchar statut
+        bigint payment_id FK,UK
+        timestamp valide_at
+    }
+
+    missions {
+        bigint id PK
+        bigint request_id FK,UK
+        bigint offer_id FK,UK
+        varchar statut
+        varchar code_remise_hash
+        timestamp code_utilise_at
+        timestamp cloturee_at
+    }
+
+    mission_steps {
+        bigint id PK
+        bigint mission_id FK
+        varchar statut
+        text note
+        bigint fichier_id FK,UK
+        bigint cree_par FK
+        timestamp cree_at
+    }
+
+    messages {
+        bigint id PK
+        bigint mission_id FK
+        bigint expediteur_id FK
+        text texte_filtre
+        boolean masque
+        decimal score
+        timestamp cree_at
+    }
+
+    reviews {
+        bigint id PK
+        bigint mission_id FK,UK "UNIQUE (mission_id, auteur_id)"
+        bigint auteur_id FK,UK "UNIQUE (mission_id, auteur_id)"
+        int note
+        text commentaire
+        timestamp cree_at
+    }
+
+    detection_logs {
+        bigint id PK
+        bigint user_id FK
+        varchar source
+        json regles_declenchees
+        decimal score
+        varchar decision
+        timestamp cree_at
+    }
+
+    alerts {
+        bigint id PK
+        varchar type
+        bigint detection_log_id FK,UK
+        varchar statut
+        bigint traite_par FK
+        varchar decision
+        timestamp traite_at
+    }
+
+    payments {
+        bigint id PK
+        bigint mission_id FK
+        int montant_xof
+        varchar etat
+        varchar cle_idempotence UK
+        varchar ref_prestataire
+        timestamp delai_litige_at
+        timestamp confirme_client_at
+        timestamp confirme_intervenant_at
+    }
+
+    ledger_entries {
+        bigint id PK
+        bigint payment_id FK
+        varchar type
+        int montant_xof
+        varchar reference
+        timestamp cree_at
+    }
+
+    disputes {
+        bigint id PK
+        bigint payment_id FK
+        bigint ouvert_par FK
+        text motif
+        varchar etat
+        bigint decide_par FK
+        varchar decision
+        timestamp decide_at
+    }
+
+    webhook_events {
+        bigint id PK
+        varchar event_id UK
+        boolean signature_valide
+        varchar empreinte_payload
+        timestamp recu_at
+        timestamp traite_at
+    }
+
+    settings {
+        varchar cle PK
+        varchar valeur
+    }
+
+    users ||--o| intervenant_profiles : "user_id (0,1) - (1,1)"
+    users |o--o{ intervenant_profiles : "valide_par (0,N) - (0,1)"
+    users ||--o{ files : "proprietaire_id (0,N) - (1,1)"
+    users ||--o{ push_subscriptions : "user_id (0,N) - (1,1)"
+    files |o--o| intervenant_profiles : "piece_fictive (0,1) - (0,1)"
+
+    users ||--o{ requests : "client_id (0,N) - (1,1)"
+    users ||--o{ offers : "intervenant_id (0,N) - (1,1)"
+    requests ||--o{ request_items : "request_id (0,N) - (1,1)"
+    requests ||--o{ offers : "request_id (0,N) - (1,1)"
+    offers |o--o| requests : "offre_choisie_id (0,1) - (0,1)"
+    requests ||--o{ construction_milestones : "request_id (0,N) - (1,1)"
+
+    offers ||--o| missions : "offer_id (0,1) - (1,1)"
+    requests ||--o| missions : "request_id (0,1) - (1,1)"
+    missions ||--o{ mission_steps : "mission_id (0,N) - (1,1)"
+    users ||--o{ mission_steps : "cree_par (0,N) - (1,1)"
+    files |o--o| mission_steps : "fichier_id (0,1) - (0,1)"
+    missions ||--o{ messages : "mission_id (0,N) - (1,1)"
+    users ||--o{ messages : "expediteur_id (0,N) - (1,1)"
+    missions ||--o{ reviews : "mission_id (0,N) - (1,1)"
+    users ||--o{ reviews : "auteur_id (0,N) - (1,1)"
+
+    users ||--o{ detection_logs : "user_id (0,N) - (1,1)"
+    detection_logs ||--o| alerts : "detection_log_id (0,1) - (1,1)"
+    users |o--o{ alerts : "traite_par (0,N) - (0,1)"
+
+    missions ||--o{ payments : "mission_id (0,N) - (1,1)"
+    construction_milestones |o--o| payments : "payment_id (0,1) - (0,1)"
+    payments ||--o{ ledger_entries : "payment_id (0,N) - (1,1)"
+    payments ||--o{ disputes : "payment_id (0,N) - (1,1)"
+    users ||--o{ disputes : "ouvert_par (0,N) - (1,1)"
+    users |o--o{ disputes : "decide_par (0,N) - (0,1)"

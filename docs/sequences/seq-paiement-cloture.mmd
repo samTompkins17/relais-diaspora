@@ -1,0 +1,57 @@
+---
+title: Séquence - Paiement séquestré, exécution et clôture
+---
+sequenceDiagram
+    autonumber
+    actor C as Client
+    participant API as API Laravel
+    participant R as Redis
+    participant DB as PostgreSQL
+    participant P as Prestataire simulé
+    actor I as Intervenant
+
+    C->>API: Initier le paiement (clé d'idempotence)
+    API->>R: SET NX idem:payment (24 h)
+    alt Clé déjà présente
+        API-->>C: Requête déjà traitée, aucun doublon
+    else Première requête
+        API->>R: Créer l'OTP (5 min)
+        API-->>C: Code OTP envoyé
+        C->>API: Saisir l'OTP
+        API->>R: Vérifier code_hash et tentatives
+        API->>DB: INSERT payments (clé_idempotence unique)
+        API->>P: Demande de paiement
+        P-->>API: Webhook (event_id, signature)
+        API->>R: SET NX idem:webhook (24 h)
+        API->>DB: INSERT webhook_events (event_id unique)
+        API->>DB: Transaction - payments séquestré + ledger_entries
+        API-->>C: Fonds séquestrés
+        API-->>I: Paiement sécurisé, vous pouvez commencer
+    end
+
+    loop Réalisation
+        I->>API: Déclarer une étape (note, photo ou reçu)
+        API->>DB: INSERT files + mission_steps
+        API-->>C: Étape et preuve visibles
+    end
+
+    I->>API: Déclarer la livraison
+    C-->>I: Remet le code de remise sur place
+    I->>API: Saisir le code de remise
+    API->>DB: Contrôle code_remise_hash, code_utilisé_at (usage unique)
+    API->>DB: payments.délai_litige_at = maintenant + 72 h
+    API-->>C: Livraison à confirmer
+
+    alt Le client confirme la réception
+        C->>API: Confirmer la réception
+        API->>DB: confirmé_client_at
+    else Le client ouvre un litige
+        Note over C,API: Voir seq-litige
+    end
+
+    API->>DB: Transaction - payments versé + ledger_entries (sortie)
+    API->>P: Versement à l'intervenant
+    API-->>I: Versement envoyé
+    I->>API: Confirmer la réception du versement
+    API->>DB: confirmé_intervenant_at, payments clôturé, missions.clôturée_at
+    API-->>C: Reçu généré

@@ -1,0 +1,57 @@
+---
+title: MLD Relais Diaspora - demande-offres-jalons
+config:
+  theme: neutral
+---
+erDiagram
+    direction LR
+    requests {
+        bigint id PK
+        bigint client_id FK
+        varchar type
+        varchar titre
+        text description
+        varchar lieu
+        timestamp delai
+        int budget_max_xof
+        varchar statut
+        bigint offre_choisie_id FK
+        varchar categorie
+        timestamp rendez_vous_at
+        date periode_debut
+        date periode_fin
+        varchar adresse
+        int devis_xof
+    }
+    request_items {
+        bigint request_id PK,FK
+        varchar libelle PK
+        int quantite
+    }
+    offers {
+        bigint id PK
+        bigint request_id FK
+        bigint intervenant_id FK
+        int prix_xof
+        int delai_h
+        varchar statut
+    }
+    construction_milestones {
+        bigint id PK
+        bigint request_id FK
+        varchar libelle
+        int montant_xof
+        int ordre
+        varchar statut
+        bigint payment_id FK,UK
+        timestamp valide_at
+    }
+    users {
+        bigint id PK
+    }
+    users ||--o{ requests : "client_id (0,N) - (1,1)"
+    users ||--o{ offers : "intervenant_id (0,N) - (1,1)"
+    requests ||--o{ request_items : "request_id (0,N) - (1,1)"
+    requests ||--o{ offers : "request_id (0,N) - (1,1)"
+    offers |o--o| requests : "offre_choisie_id (0,1) - (0,1)"
+    requests ||--o{ construction_milestones : "request_id (0,N) - (1,1)"

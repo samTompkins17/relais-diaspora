@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1
+
+FROM node:24-alpine
+
+WORKDIR /app
+
+COPY --chown=node:node docker/simulator/server.mjs ./server.mjs
+
+USER node
+
+EXPOSE 4000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
+    CMD wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1 || exit 1
+
+CMD ["node", "server.mjs"]

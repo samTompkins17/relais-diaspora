@@ -1,0 +1,56 @@
+---
+title: Diagramme de séquence — Appel entre client et intervenant
+---
+sequenceDiagram
+    autonumber
+    actor C as Client
+    actor I as Intervenant
+    participant UI as Application web / PWA
+    participant API as API Laravel
+    participant AUTH as Authentification et autorisation
+    participant LK as Serveur LiveKit
+
+    C->>UI: Ouvrir l'appel depuis la mission
+    UI->>API: POST /api/v1/missions/{id}/call-token
+    API->>AUTH: Vérifier session et rôle
+    AUTH-->>API: Identité authentifiée
+
+    API->>API: Vérifier que l'utilisateur participe à cette mission
+    alt Utilisateur non autorisé ou mission inexistante
+        API-->>UI: 403 / 404 — accès refusé
+        UI-->>C: Appel indisponible
+    else Participant autorisé
+        API->>LK: Générer un jeton de participant limité à la salle de mission
+        LK-->>API: Jeton temporaire
+        API-->>UI: Jeton d'accès + paramètres de connexion
+        UI->>LK: Connexion à la salle avec le jeton
+        LK-->>UI: Connexion établie
+        UI-->>C: Appel prêt
+
+        I->>UI: Ouvrir l'appel de la même mission
+        UI->>API: POST /api/v1/missions/{id}/call-token
+        API->>AUTH: Vérifier session et rôle
+        AUTH-->>API: Identité authentifiée
+        API->>API: Vérifier participation à la mission
+        API->>LK: Générer un jeton temporaire
+        LK-->>API: Jeton temporaire
+        API-->>UI: Jeton d'accès
+        UI->>LK: Connexion à la même salle
+        LK-->>UI: Client et intervenant connectés
+
+        loop Pendant l'appel
+            UI<<->>LK: Flux audio temps réel
+        end
+
+        C->>UI: Raccrocher
+        UI->>LK: Quitter la salle
+        I->>UI: Raccrocher
+        UI->>LK: Quitter la salle
+        LK-->>UI: Fin de session
+        UI-->>C: Appel terminé
+        UI-->>I: Appel terminé
+    end
+
+    Note over API,LK: Le jeton est temporaire et limité à la salle de la mission.
+    Note over UI,LK: Le flux audio passe par LiveKit, pas par les messages du chat.
+    Note over API: Aucun enregistrement d'appel n'est prévu dans les 19 tables du DDD.

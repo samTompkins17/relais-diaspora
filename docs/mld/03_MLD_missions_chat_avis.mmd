@@ -1,0 +1,63 @@
+---
+title: MLD Relais Diaspora - mission-chat-avis
+config:
+  theme: neutral
+---
+erDiagram
+    direction LR
+    missions {
+        bigint id PK
+        bigint request_id FK,UK
+        bigint offer_id FK,UK
+        varchar statut
+        varchar code_remise_hash
+        timestamp code_utilise_at
+        timestamp cloturee_at
+    }
+    mission_steps {
+        bigint id PK
+        bigint mission_id FK
+        varchar statut
+        text note
+        bigint fichier_id FK,UK
+        bigint cree_par FK
+        timestamp cree_at
+    }
+    messages {
+        bigint id PK
+        bigint mission_id FK
+        bigint expediteur_id FK
+        text texte_filtre
+        boolean masque
+        decimal score
+        timestamp cree_at
+    }
+    reviews {
+        bigint id PK
+        bigint mission_id FK,UK "UNIQUE (mission_id, auteur_id)"
+        bigint auteur_id FK,UK "UNIQUE (mission_id, auteur_id)"
+        int note
+        text commentaire
+        timestamp cree_at
+    }
+    files {
+        bigint id PK
+    }
+    offers {
+        bigint id PK
+    }
+    requests {
+        bigint id PK
+    }
+    users {
+        bigint id PK
+    }
+    offers ||--o| missions : "offer_id (0,1) - (1,1)"
+    requests ||--o| missions : "request_id (0,1) - (1,1)"
+    missions ||--o{ mission_steps : "mission_id (0,N) - (1,1)"
+    users ||--o{ mission_steps : "cree_par (0,N) - (1,1)"
+    files |o--o| mission_steps : "fichier_id (0,1) - (0,1)"
+    missions ||--o{ messages : "mission_id (0,N) - (1,1)"
+    users ||--o{ messages : "expediteur_id (0,N) - (1,1)"
+    missions ||--o{ reviews : "mission_id (0,N) - (1,1)"
+    users ||--o{ reviews : "auteur_id (0,N) - (1,1)"

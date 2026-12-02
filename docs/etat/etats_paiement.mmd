@@ -1,0 +1,46 @@
+---
+title: Diagramme d'états — Paiement
+---
+stateDiagram-v2
+    direction LR
+
+    [*] --> Initie : Client initie le paiement
+    Initie --> AttenteFonds : OTP validé / demande prestataire
+    AttenteFonds --> Sequestre : Webhook valide / fonds reçus
+
+    Sequestre --> AttenteConfirmation : Livraison validée / délai de litige démarré
+    AttenteConfirmation --> VersementEnvoye : Client confirme / aucun litige dans le délai
+    VersementEnvoye --> Cloture : Intervenant confirme la réception
+
+    AttenteConfirmation --> Litige : Client ouvre un litige dans le délai
+    Litige --> VersementEnvoye : Responsable décide le versement
+    Litige --> Rembourse : Responsable décide le remboursement
+
+    Cloture --> [*]
+    Rembourse --> [*]
+
+    note right of Initie
+      La clé d'idempotence protège
+      contre les doubles demandes.
+    end note
+
+    note right of AttenteFonds
+      Le paiement attend la confirmation
+      du prestataire via webhook signé.
+    end note
+
+    note right of Sequestre
+      Les fonds sont conservés.
+      Le journal ledger_entries est écrit
+      sans modification ni suppression.
+    end note
+
+    note right of AttenteConfirmation
+      Le délai de litige est de 72 h
+      selon le paramétrage indiqué dans le DDD.
+    end note
+
+    note right of Litige
+      Le versement est gelé jusqu'à
+      la décision du responsable.
+    end note

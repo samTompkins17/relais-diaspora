@@ -1,0 +1,12 @@
+title = "Relais Diaspora - Gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fichiers de documentation et exemples non sensibles"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)\.env\.docker\.example$''',
+  '''(^|/)docs/.*\.md$'''
+]

@@ -1,0 +1,160 @@
+---
+title: MCD Relais Diaspora (MERISE)
+config:
+  theme: neutral
+  flowchart:
+    htmlLabels: true
+    nodeSpacing: 50
+    rankSpacing: 50
+    curve: linear
+---
+%% ============================================================
+%% MCD Relais Diaspora - 19 entites, 29 associations (version corrigee)
+%% Notation MERISE : entite = rectangle (identifiant souligne),
+%% association = ovale, cardinalite (min,max) a chaque patte.
+%% Lecture par domaines, de haut en bas : une entite deja decrite
+%% est rappelee en pointille (nom seul) dans les domaines qui
+%% l'utilisent. Les associations sont alignees par niveaux.
+%% ============================================================
+flowchart TB
+
+    %% ===================== LEGENDE =====================
+    subgraph S0["Légende"]
+        direction LR
+        L1["<b>ENTITE</b><br/><u>identifiant</u><br/>attribut"]
+        L2(["ASSOCIATION"])
+        L3["RAPPEL"]
+        L4["(S)&nbsp;=&nbsp;module&nbsp;important<br/>(R)&nbsp;=&nbsp;identifiant&nbsp;relatif<br/>0,N&nbsp;/&nbsp;1,1&nbsp;=&nbsp;cardinalités&nbsp;(min,max)"]
+        L1 --- L2 --- L3 --- L4
+    end
+
+    %% ===================== 1. IDENTITE ET FICHIERS =====================
+    subgraph S1["1 · Identité et fichiers"]
+        direction TB
+        U["<b>UTILISATEUR</b><br/>──────────<br/><u>id_utilisateur</u><br/>rôle<br/>pseudonyme<br/>e-mail<br/>téléphone<br/>mot_de_passe_hash<br/>statut<br/>consentement_at"]
+        a_avoirprofil(["AVOIR_PROFIL"])
+        a_valider(["VALIDER"])
+        a_sabonner(["S_ABONNER"])
+        a_posseder(["POSSEDER"])
+        PI["<b>PROFIL_INTERVENANT</b><br/>──────────<br/>type<br/>validé_at"]
+        AP["<b>ABONNEMENT_PUSH</b> (S)<br/>──────────<br/><u>id_abonnement</u><br/>endpoint<br/>clé_p256dh<br/>clé_auth<br/>créé_at"]
+        a_justifier(["JUSTIFIER"])
+        F["<b>FICHIER</b><br/>──────────<br/><u>id_fichier</u><br/>chemin<br/>mime<br/>taille<br/>type"]
+        U ---|"0,1"| a_avoirprofil ---|"1,1 (R)"| PI
+        U ---|"0,N"| a_valider ---|"0,1"| PI
+        U ---|"0,N"| a_sabonner ---|"1,1"| AP
+        U ---|"0,N"| a_posseder ---|"1,1"| F
+        PI ---|"0,1"| a_justifier ---|"0,1"| F
+    end
+
+    %% ===================== 2. DEMANDE ET OFFRES =====================
+    subgraph S2["2 · Demande et offres"]
+        direction TB
+        U2["UTILISATEUR"]
+        a_publier(["PUBLIER"])
+        a_proposer(["PROPOSER"])
+        D["<b>DEMANDE</b><br/>──────────<br/><u>id_demande</u><br/>type<br/>titre<br/>description<br/>lieu<br/>délai<br/>budget_max_xof<br/>statut<br/>catégorie<br/>rendez_vous_at<br/>période_début<br/>période_fin<br/>adresse<br/>devis_xof"]
+        a_composer(["COMPOSER"])
+        a_decouper(["DECOUPER"])
+        a_recevoir(["RECEVOIR"])
+        a_retenir(["RETENIR"])
+        ART["<b>ARTICLE</b><br/>──────────<br/><u>libellé</u><br/>quantité"]
+        JAL["<b>JALON</b> (S)<br/>──────────<br/><u>id_jalon</u><br/>libellé<br/>montant_xof<br/>ordre<br/>statut<br/>validé_at"]
+        OFF["<b>OFFRE</b><br/>──────────<br/><u>id_offre</u><br/>prix_xof<br/>délai_h<br/>statut"]
+        U2 ---|"0,N"| a_publier ---|"1,1"| D
+        U2 ---|"0,N"| a_proposer ---|"1,1"| OFF
+        D ---|"0,N"| a_composer ---|"1,1 (R)"| ART
+        D ---|"0,N"| a_decouper ---|"1,1"| JAL
+        D ---|"0,N"| a_recevoir ---|"1,1"| OFF
+        D ---|"0,1"| a_retenir ---|"0,1"| OFF
+    end
+
+    %% ===================== 3. MISSION ET SUIVI =====================
+    subgraph S3["3 · Mission et suivi"]
+        direction TB
+        OFF3["OFFRE"]
+        D3["DEMANDE"]
+        a_engendrer(["ENGENDRER"])
+        a_donnerlieu(["DONNER_LIEU"])
+        M["<b>MISSION</b><br/>──────────<br/><u>id_mission</u><br/>statut<br/>code_remise_hash<br/>code_utilisé_at<br/>clôturée_at"]
+        a_declarer(["DECLARER"])
+        a_echanger(["ECHANGER"])
+        a_noter(["NOTER"])
+        ET["<b>ETAPE</b><br/>──────────<br/><u>id_etape</u><br/>statut<br/>note<br/>créé_at"]
+        MSG["<b>MESSAGE</b><br/>──────────<br/><u>id_message</u><br/>texte_filtré<br/>masqué<br/>score<br/>créé_at"]
+        AV["<b>AVIS</b> (S)<br/>──────────<br/><u>id_avis</u><br/>note<br/>commentaire<br/>créé_at"]
+        a_creeretape(["CREER_ETAPE"])
+        a_ecrire(["ECRIRE"])
+        a_rediger(["REDIGER"])
+        a_prouver(["PROUVER"])
+        U3["UTILISATEUR"]
+        F3["FICHIER"]
+        OFF3 ---|"0,1"| a_engendrer ---|"1,1"| M
+        D3 ---|"0,1"| a_donnerlieu ---|"1,1"| M
+        M ---|"0,N"| a_declarer ---|"1,1"| ET
+        M ---|"0,N"| a_echanger ---|"1,1"| MSG
+        M ---|"0,N"| a_noter ---|"1,1"| AV
+        ET ---|"1,1"| a_creeretape ---|"0,N"| U3
+        MSG ---|"1,1"| a_ecrire ---|"0,N"| U3
+        AV ---|"1,1"| a_rediger ---|"0,N"| U3
+        ET ---|"0,1"| a_prouver ---|"0,1"| F3
+    end
+
+    %% ===================== 4. PAIEMENT =====================
+    subgraph S4["4 · Paiement"]
+        direction TB
+        M4["MISSION"]
+        JAL4["JALON"]
+        a_payer(["PAYER"])
+        a_reglerjalon(["REGLER_JALON"])
+        PAI["<b>PAIEMENT</b><br/>──────────<br/><u>id_paiement</u><br/>montant_xof<br/>état<br/>clé_idempotence<br/>réf_prestataire<br/>délai_litige_at<br/>confirmé_client_at<br/>confirmé_intervenant_at"]
+        a_enregistrer(["ENREGISTRER"])
+        a_contester(["CONTESTER"])
+        ECR["<b>ECRITURE</b><br/>──────────<br/><u>id_ecriture</u><br/>type<br/>montant_xof<br/>référence<br/>créé_at"]
+        LIT["<b>LITIGE</b><br/>──────────<br/><u>id_litige</u><br/>motif<br/>état<br/>décision<br/>décidé_at"]
+        a_ouvrir(["OUVRIR"])
+        a_trancher(["TRANCHER"])
+        U4["UTILISATEUR"]
+        M4 ---|"0,N"| a_payer ---|"1,1"| PAI
+        JAL4 ---|"0,1"| a_reglerjalon ---|"0,1"| PAI
+        PAI ---|"0,N"| a_enregistrer ---|"1,1"| ECR
+        PAI ---|"0,N"| a_contester ---|"1,1"| LIT
+        LIT ---|"1,1"| a_ouvrir ---|"0,N"| U4
+        LIT ---|"0,1"| a_trancher ---|"0,N"| U4
+    end
+
+    %% ===================== 5. DETECTION =====================
+    subgraph S5["5 · Détection des contacts"]
+        direction TB
+        U5["UTILISATEUR"]
+        a_analyser(["ANALYSER"])
+        a_traiter(["TRAITER"])
+        DET["<b>DETECTION</b><br/>──────────<br/><u>id_detection</u><br/>source<br/>règles_déclenchées<br/>score<br/>décision<br/>créé_at"]
+        a_declencher(["DECLENCHER"])
+        AL["<b>ALERTE</b><br/>──────────<br/><u>id_alerte</u><br/>type<br/>statut<br/>décision<br/>traité_at"]
+        U5 ---|"0,N"| a_analyser ---|"1,1"| DET
+        DET ---|"0,1"| a_declencher ---|"1,1"| AL
+        U5 ---|"0,N"| a_traiter ---|"0,1"| AL
+    end
+
+    %% ===================== 6. SANS ASSOCIATION =====================
+    subgraph S6["6 · Entités sans association"]
+        direction LR
+        PAR["<b>PARAMETRE</b><br/>──────────<br/><u>clé</u><br/>valeur"]
+        WH["<b>EVENEMENT_WEBHOOK</b><br/>──────────<br/><u>id_evenement</u><br/>event_id<br/>signature_valide<br/>empreinte_payload<br/>reçu_at<br/>traité_at"]
+    end
+
+    %% Empilement vertical des domaines
+    S0 ~~~ S1 ~~~ S2 ~~~ S3 ~~~ S4 ~~~ S5 ~~~ S6
+
+    %% ===================== Styles =====================
+    classDef entite fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#111827;
+    classDef rappel fill:#f3f4f6,stroke:#9ca3af,stroke-width:1px,stroke-dasharray:4 3,color:#6b7280;
+    classDef assoc fill:#e0ecff,stroke:#2563eb,stroke-width:1.2px,color:#1e3a8a;
+    classDef domaine fill:#fafafa,stroke:#d1d5db,color:#374151;
+    classDef note fill:none,stroke:none,color:#4b5563;
+    class U,PI,AP,F,D,ART,JAL,OFF,M,ET,MSG,AV,PAI,ECR,LIT,DET,AL,PAR,WH,L1 entite;
+    class U2,OFF3,D3,F3,U3,M4,JAL4,U4,U5,L3 rappel;
+    class a_avoirprofil,a_valider,a_sabonner,a_posseder,a_justifier,a_publier,a_composer,a_decouper,a_proposer,a_recevoir,a_retenir,a_engendrer,a_donnerlieu,a_declarer,a_creeretape,a_prouver,a_echanger,a_ecrire,a_noter,a_rediger,a_payer,a_reglerjalon,a_enregistrer,a_contester,a_ouvrir,a_trancher,a_analyser,a_declencher,a_traiter,L2 assoc;
+    class L4 note;
+    class S0,S1,S2,S3,S4,S5,S6 domaine;

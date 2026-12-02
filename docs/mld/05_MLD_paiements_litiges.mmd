@@ -1,0 +1,64 @@
+---
+title: MLD Relais Diaspora - paiement-litiges
+config:
+  theme: neutral
+---
+erDiagram
+    direction LR
+    payments {
+        bigint id PK
+        bigint mission_id FK
+        int montant_xof
+        varchar etat
+        varchar cle_idempotence UK
+        varchar ref_prestataire
+        timestamp delai_litige_at
+        timestamp confirme_client_at
+        timestamp confirme_intervenant_at
+    }
+    ledger_entries {
+        bigint id PK
+        bigint payment_id FK
+        varchar type
+        int montant_xof
+        varchar reference
+        timestamp cree_at
+    }
+    disputes {
+        bigint id PK
+        bigint payment_id FK
+        bigint ouvert_par FK
+        text motif
+        varchar etat
+        bigint decide_par FK
+        varchar decision
+        timestamp decide_at
+    }
+    webhook_events {
+        bigint id PK
+        varchar event_id UK
+        boolean signature_valide
+        varchar empreinte_payload
+        timestamp recu_at
+        timestamp traite_at
+    }
+    settings {
+        varchar cle PK
+        varchar valeur
+    }
+    construction_milestones {
+        bigint id PK
+        bigint payment_id FK,UK
+    }
+    missions {
+        bigint id PK
+    }
+    users {
+        bigint id PK
+    }
+    missions ||--o{ payments : "mission_id (0,N) - (1,1)"
+    construction_milestones |o--o| payments : "payment_id (0,1) - (0,1)"
+    payments ||--o{ ledger_entries : "payment_id (0,N) - (1,1)"
+    payments ||--o{ disputes : "payment_id (0,N) - (1,1)"
+    users ||--o{ disputes : "ouvert_par (0,N) - (1,1)"
+    users |o--o{ disputes : "decide_par (0,N) - (0,1)"

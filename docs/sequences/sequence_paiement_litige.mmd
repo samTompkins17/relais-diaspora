@@ -1,0 +1,42 @@
+---
+title: Diagramme de séquence — Paiement et traitement du litige
+---
+sequenceDiagram
+    autonumber
+    actor C as Client
+    participant API as API Laravel
+    participant DB as PostgreSQL
+    actor R as Responsable
+    actor I as Intervenant
+
+    C->>API: Ouvrir un litige (motif)
+    API->>DB: Charger paiement et vérifier délai_litige_at
+    alt Délai de litige expiré
+        API-->>C: Refus — délai dépassé
+    else Litige dans le délai
+        API->>DB: Transaction : créer disputes et placer le paiement en litige
+        API-->>R: Notifier le nouveau litige
+        API-->>C: Confirmer l'ouverture du litige
+        API-->>I: Notifier le litige sur la mission
+
+        R->>API: Consulter le dossier et les preuves
+        API->>DB: Lire mission_steps, files, messages et payments
+        DB-->>API: Éléments du dossier
+        API-->>R: Présenter les éléments disponibles
+
+        R->>API: Décider : versement ou remboursement
+        API->>DB: Transaction : enregistrer décision, décide_par et décidé_at
+        alt Décision : verser à l'intervenant
+            API->>DB: Ajouter ledger_entries de sortie
+            API->>DB: Mettre payment à versement envoyé
+            API-->>I: Décision de versement notifiée
+            API-->>C: Décision notifiée
+        else Décision : rembourser le client
+            API->>DB: Ajouter ledger_entries de remboursement
+            API->>DB: Mettre payment à remboursé
+            API-->>C: Remboursement décidé
+            API-->>I: Décision notifiée
+        end
+    end
+
+    Note over DB: Les écritures ledger_entries sont immuables.

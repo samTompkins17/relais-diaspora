@@ -1,0 +1,40 @@
+---
+title: Diagramme d'états — Mission
+---
+stateDiagram-v2
+    direction LR
+
+    [*] --> Publiee : Demande publiée
+
+    Publiee --> Attribuee : Offre choisie / mission créée
+    Publiee --> Annulee : Demande annulée
+
+    Attribuee --> EnCours : Paiement sécurisé / intervenant démarre
+    Attribuee --> Annulee : Annulation autorisée
+
+    EnCours --> PreuveDeposee : Intervenant dépose une preuve
+    PreuveDeposee --> EnCours : Étape suivante / poursuite
+    PreuveDeposee --> EnRoute : Livraison déclarée / départ
+    EnCours --> EnRoute : Départ sans étape de preuve distincte
+
+    EnRoute --> Livree : Code de remise valide et non utilisé
+    Livree --> Confirmee : Client confirme la réception
+    Confirmee --> [*]
+
+    Annulee --> [*]
+
+    note right of Publiee
+      La mission est créée après
+      sélection d'une offre.
+    end note
+
+    note right of Livree
+      Le code de remise est contrôlé
+      par son hash et utilisé une seule fois.
+      Le délai de litige commence.
+    end note
+
+    note right of Confirmee
+      La clôture métier intervient après
+      les confirmations requises du paiement.
+    end note

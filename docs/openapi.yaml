@@ -1,0 +1,2058 @@
+openapi: 3.1.0
+
+info:
+  title: Relais Diaspora API
+  version: 1.1.0
+  description: |
+    API REST de Relais Diaspora (monolithe modulaire API-first sous `/api/v1`).
+    Application PWA permettant de publier des demandes (course, service, maison,
+    construction), de recevoir des offres, de suivre des missions avec preuves,
+    de communiquer sans exposer les coordonnées personnelles et de gérer un
+    paiement séquestré simulé avec gestion des litiges.
+
+servers:
+  - url: http://localhost/api/v1
+    description: Environnement local (via Nginx / Docker)
+  - url: http://localhost:8000/api/v1
+    description: Environnement local (serveur Artisan direct)
+
+tags:
+  - name: Authentification
+  - name: Fichiers
+  - name: Demandes
+  - name: Offres
+  - name: Missions
+  - name: Messagerie
+  - name: Appels
+  - name: Paiements
+  - name: Litiges
+  - name: Modération
+  - name: Administration
+  - name: Webhooks
+
+security:
+  - bearerAuth: []
+
+paths:
+
+  /auth/register:
+    post:
+      tags: [Authentification]
+      summary: Créer un compte (client ou intervenant)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Compte créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/login:
+    post:
+      tags: [Authentification]
+      summary: Connecter un utilisateur
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/logout:
+    post:
+      tags: [Authentification]
+      summary: Révoquer le jeton Sanctum courant
+      responses:
+        '204':
+          description: Déconnexion effectuée
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      tags: [Authentification]
+      summary: Récupérer le profil de l'utilisateur connecté
+      responses:
+        '200':
+          description: Profil utilisateur courant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /intervenants/verification-document:
+    post:
+      tags: [Authentification]
+      summary: Déposer la pièce justificative d'un intervenant
+      description: |
+        Permet à un intervenant en attente (ou rejeté) de soumettre une pièce
+        préalablement téléversée via `POST /files` pour validation par un responsable.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitVerificationDocument'
+      responses:
+        '200':
+          description: Profil intervenant soumis pour validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntervenantProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /files:
+    post:
+      tags: [Fichiers]
+      summary: Téléverser un fichier sur le stockage privé
+      description: |
+        Contrôle le type MIME et la taille côté serveur, supprime les métadonnées
+        EXIF des images et stocke le fichier sur le disque privé.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, type]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                type:
+                  type: string
+                  enum:
+                    - piece_identite
+                    - preuve_etape
+                    - recu_achat
+      responses:
+        '201':
+          description: Fichier enregistré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /requests:
+    get:
+      tags: [Demandes]
+      summary: Lister les demandes accessibles
+      description: |
+        Un client ne voit que ses propres demandes.
+        Un intervenant validé voit les demandes publiées (avec l'adresse des
+        demandes `maison` masquée tant que son offre n'est pas retenue).
+      parameters:
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/RequestType'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/RequestStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Liste paginée des demandes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Request'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [Demandes]
+      summary: Publier une demande
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequest'
+      responses:
+        '201':
+          description: Demande publiée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /requests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Demandes]
+      summary: Consulter le détail d'une demande
+      description: |
+        Pour une demande de type `maison`, le champ `address` est omis/masqué
+        pour les intervenants tant que leur offre n'a pas été retenue.
+      responses:
+        '200':
+          description: Détail de la demande
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /requests/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Demandes]
+      summary: Annuler une demande (si aucune exécution démarrée)
+      responses:
+        '200':
+          description: Demande annulée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /requests/{id}/offers:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Offres]
+      summary: Lister les offres reçues sur une demande
+      responses:
+        '200':
+          description: Liste des offres de la demande
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Offer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      tags: [Offres]
+      summary: Proposer une offre sur une demande
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOffer'
+      responses:
+        '201':
+          description: Offre créée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /offers/{id}/accept:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Offres]
+      summary: Accepter une offre et créer la mission
+      description: |
+        Retient l'offre choisie par le client, clôture les autres offres de la
+        demande, crée la mission au statut `attribuee` et génère le code de remise
+        à usage unique. Le code en clair n'est retourné qu'une seule fois ici
+        (seul son hash est conservé en base).
+      responses:
+        '201':
+          description: Mission attribuée et code de remise généré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptOfferResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /missions:
+    get:
+      tags: [Missions]
+      summary: Lister les missions de l'utilisateur authentifié
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/MissionStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Liste paginée des missions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Mission'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /missions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Missions]
+      summary: Consulter le détail d'une mission et ses étapes
+      responses:
+        '200':
+          description: Détail de la mission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /missions/{id}/steps:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Missions]
+      summary: Déclarer une étape de mission
+      description: |
+        Une étape est enregistrée côté serveur par l'intervenant assigné.
+        La transition respecte la machine à états de la mission (`en_cours`,
+        `preuve_deposee`, `en_route`). Le passage final à `livree` s'effectue
+        via `POST /missions/{id}/deliver` avec le code de remise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMissionStep'
+      responses:
+        '201':
+          description: Étape enregistrée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionStep'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /missions/{id}/deliver:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Missions]
+      summary: Valider la livraison avec le code de remise
+      description: |
+        L'intervenant saisit le code de remise communiqué sur place par le client.
+        Le hash du code est vérifié et consommé à usage unique (`en_route` -> `livree`),
+        ce qui fait passer le paiement séquestré en `attente_confirmation` et
+        démarre la fenêtre de litige (72 h par défaut).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliverMissionRequest'
+      responses:
+        '200':
+          description: Livraison validée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mission'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /missions/{id}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Missions]
+      summary: Déposer un avis sur une mission clôturée (fonctionnalité S)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReview'
+      responses:
+        '201':
+          description: Avis enregistré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /missions/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Messagerie]
+      summary: Consulter les messages d'une mission
+      responses:
+        '200':
+          description: Historique des messages filtrés
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      tags: [Messagerie]
+      summary: Envoyer un message
+      description: |
+        Le message est analysé côté serveur avant diffusion (détection de
+        coordonnées ou de messages fractionnés dans Redis). Les contacts détectés
+        sont masqués, journalisés dans `detection_logs` et peuvent générer une
+        alerte pour le responsable.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMessage'
+      responses:
+        '201':
+          description: Message traité
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /missions/{id}/call-token:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Appels]
+      summary: Générer un jeton temporaire d'appel audio LiveKit
+      description: |
+        Seuls les participants autorisés à la mission peuvent obtenir un jeton
+        temporaire. L'identité affichée est uniquement un pseudonyme ; aucun
+        numéro de téléphone ni e-mail personnel n'est renvoyé.
+      responses:
+        '200':
+          description: Jeton d'appel généré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /payments:
+    post:
+      tags: [Paiements]
+      summary: Initier un paiement simulé (avec idempotence et génération OTP)
+      description: |
+        Crée le paiement au statut `initie` et génère un code OTP temporaire
+        (TTL 5 min dans Redis). Une même `Idempotency-Key` garantit l'absence de
+        doublon en cas de relance ou de double clic.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Clé unique fournie par le client pour garantir l'idempotence.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePayment'
+      responses:
+        '201':
+          description: Paiement initié et OTP envoyé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '200':
+          description: Requête idempotente déjà traitée (retourne le paiement existant)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /payments/{id}/verify-otp:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Paiements]
+      summary: Valider le code OTP pour soumettre le paiement au prestataire simulé
+      description: |
+        Vérifie le hash du code OTP dans Redis (nombre de tentatives limité).
+        Fait passer le paiement de `initie` à `attente_fonds`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyPaymentOtp'
+      responses:
+        '200':
+          description: OTP validé, paiement en attente de confirmation prestataire
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /payments/{id}/confirm-client:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Paiements]
+      summary: Confirmation de réception par le client
+      description: |
+        Le client confirme la bonne réception de la livraison (`attente_confirmation`
+        -> `versement_envoye`), renseigne `confirmed_client_at` et déclenche
+        l'écriture financière immuable de sortie dans `ledger_entries`.
+      responses:
+        '200':
+          description: Confirmation client enregistrée et versement déclenché
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /payments/{id}/confirm-intervenant:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Paiements]
+      summary: Confirmation de réception du versement par l'intervenant
+      description: |
+        L'intervenant confirme avoir reçu les fonds (`versement_envoye` -> `cloture`),
+        renseigne `confirmed_intervenant_at` et clôture la mission associée.
+      responses:
+        '200':
+          description: Paiement clôturé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /payments/{id}/receipt:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Paiements]
+      summary: Générer le reçu final d'un paiement clôturé
+      description: |
+        Généré à la volée à partir de `payments` et `ledger_entries` (aucune
+        table dédiée aux reçus).
+      responses:
+        '200':
+          description: Reçu du paiement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReceipt'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /payments/{id}/disputes:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Litiges]
+      summary: Ouvrir un litige sur un paiement (dans le délai de 72 h)
+      description: |
+        Autorisé uniquement pour le client lorsque le paiement est au statut
+        `attente_confirmation` et que `now() < dispute_deadline_at`.
+        Gèle le versement et passe le paiement à `litige`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDispute'
+      responses:
+        '201':
+          description: Litige ouvert
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Délai de litige expiré ou statut du paiement incompatible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /disputes:
+    get:
+      tags: [Litiges]
+      summary: Lister les litiges (responsable)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/DisputeStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Liste paginée des litiges
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Dispute'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /disputes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Litiges]
+      summary: Consulter un litige et ses pièces (responsable)
+      responses:
+        '200':
+          description: Détail du litige avec preuves associées
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisputeDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /disputes/{id}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Litiges]
+      summary: Trancher un litige (responsable)
+      description: |
+        Enregistre la décision (`versement` vers l'intervenant ou `remboursement`
+        au client), crée l'écriture immuable dans `ledger_entries` et met à jour
+        le statut du paiement (`versement_envoye` ou `rembourse`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveDispute'
+      responses:
+        '200':
+          description: Litige tranché
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /moderation/intervenants:
+    get:
+      tags: [Modération]
+      summary: Lister les dossiers d'intervenants à valider (responsable)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [en_attente, valide, rejete]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Liste des profils intervenants
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IntervenantProfile'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /moderation/intervenants/{id}/decision:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Modération]
+      summary: Valider ou rejeter un intervenant (responsable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntervenantDecision'
+      responses:
+        '200':
+          description: Décision enregistrée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntervenantProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /moderation/alerts:
+    get:
+      tags: [Modération]
+      summary: Lister les alertes de détection de contacts (responsable)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ouverte, traitee]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Liste paginée des alertes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Alert'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /moderation/alerts/{id}/decision:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Modération]
+      summary: Traiter une alerte de modération (responsable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertDecision'
+      responses:
+        '200':
+          description: Alerte traitée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /admin/users:
+    get:
+      tags: [Administration]
+      summary: Lister les utilisateurs (administrateur)
+      parameters:
+        - name: role
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Liste paginée des utilisateurs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    patch:
+      tags: [Administration]
+      summary: Modifier le rôle ou le statut d'un utilisateur (administrateur)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAdminUser'
+      responses:
+        '200':
+          description: Utilisateur mis à jour (action journalisée)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /admin/settings:
+    get:
+      tags: [Administration]
+      summary: Consulter les paramètres de la plateforme (administrateur)
+      responses:
+        '200':
+          description: Liste clé/valeur des paramètres
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Setting'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    patch:
+      tags: [Administration]
+      summary: Mettre à jour un paramètre global (administrateur)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Setting'
+      responses:
+        '200':
+          description: Paramètre mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Setting'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /webhooks/psp:
+    post:
+      tags: [Webhooks]
+      summary: Recevoir une notification du simulateur de paiement
+      description: |
+        Endpoint serveur à serveur.
+        La signature HMAC (`X-Webhook-Signature`) et la fenêtre d'horodatage
+        (`X-Webhook-Timestamp`) sont vérifiées avant traitement.
+        Le traitement est idempotent via `event_id` (verrou Redis + contrainte
+        unique `webhook_events.event_id` en PostgreSQL).
+      security: []
+      parameters:
+        - name: X-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-Webhook-Timestamp
+          in: header
+          required: true
+          description: Horodatage Unix (secondes) ou ISO-8601 utilisé dans la signature HMAC.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentWebhook'
+      responses:
+        '200':
+          description: Notification traitée ou déjà traitée (idempotence)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum token
+
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+
+    UserRole:
+      type: string
+      enum:
+        - client
+        - intervenant
+        - responsable
+        - administrateur
+
+    UserStatus:
+      type: string
+      enum:
+        - actif
+        - en_attente
+        - rejete
+        - restreint
+        - suspendu
+
+    RegisterRequest:
+      type: object
+      required: [pseudonym, email, phone, password, role, consent]
+      properties:
+        pseudonym:
+          type: string
+          minLength: 2
+          maxLength: 80
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          maxLength: 30
+        password:
+          type: string
+          format: password
+          minLength: 8
+        role:
+          type: string
+          enum:
+            - client
+            - intervenant
+        consent:
+          type: boolean
+          const: true
+          description: Acceptation explicite du traitement et des règles de la plateforme.
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    AuthResponse:
+      type: object
+      required: [user, token, token_type]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        token:
+          type: string
+        token_type:
+          type: string
+          example: Bearer
+
+    User:
+      type: object
+      required: [id, pseudonym, role, status]
+      properties:
+        id:
+          type: integer
+        pseudonym:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        consent_at:
+          type: [string, 'null']
+          format: date-time
+
+    SubmitVerificationDocument:
+      type: object
+      required: [specialty_type, file_id]
+      properties:
+        specialty_type:
+          $ref: '#/components/schemas/RequestType'
+        file_id:
+          type: integer
+          minimum: 1
+
+    IntervenantProfile:
+      type: object
+      required: [user_id, specialty_type, status]
+      properties:
+        user_id:
+          type: integer
+        pseudonym:
+          type: string
+        specialty_type:
+          $ref: '#/components/schemas/RequestType'
+        document_file_id:
+          type: [integer, 'null']
+        status:
+          type: string
+          enum: [en_attente, valide, rejete]
+        rejection_reason:
+          type: [string, 'null']
+        validated_by:
+          type: [integer, 'null']
+        validated_at:
+          type: [string, 'null']
+          format: date-time
+
+    IntervenantDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        reason:
+          type: string
+          maxLength: 1000
+          description: Obligatoire lorsque `decision` vaut `reject`.
+
+    FileObject:
+      type: object
+      required: [id, type, mime, size, created_at]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [piece_identite, preuve_etape, recu_achat]
+        mime:
+          type: string
+        size:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    RequestType:
+      type: string
+      enum:
+        - course
+        - service
+        - maison
+        - construction
+
+    RequestStatus:
+      type: string
+      enum:
+        - publiee
+        - attribuee
+        - annulee
+
+    RequestItem:
+      type: object
+      required: [label, quantity]
+      properties:
+        label:
+          type: string
+          maxLength: 150
+        quantity:
+          type: integer
+          minimum: 1
+
+    CreateCourseRequest:
+      type: object
+      required: [type, title, description, location, deadline, budget_max, items]
+      properties:
+        type:
+          type: string
+          const: course
+        title:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+        location:
+          type: string
+          maxLength: 255
+        deadline:
+          type: string
+          format: date-time
+        budget_max:
+          type: integer
+          minimum: 1
+          description: Montant entier en FCFA (XOF).
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/RequestItem'
+
+    CreateServiceRequest:
+      type: object
+      required: [type, title, description, category, appointment_at]
+      properties:
+        type:
+          type: string
+          const: service
+        title:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+        category:
+          type: string
+          maxLength: 100
+        appointment_at:
+          type: string
+          format: date-time
+        location:
+          type: string
+          maxLength: 255
+        budget_max:
+          type: integer
+          minimum: 0
+          description: Montant entier en FCFA (XOF).
+
+    CreateMaisonRequest:
+      type: object
+      required: [type, title, description, start_date, end_date, address]
+      properties:
+        type:
+          type: string
+          const: maison
+        title:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        address:
+          type: string
+          maxLength: 255
+          description: Masquée aux intervenants tant qu'aucune offre n'est retenue.
+        budget_max:
+          type: integer
+          minimum: 0
+          description: Montant entier en FCFA (XOF).
+
+    CreateConstructionRequest:
+      type: object
+      required: [type, title, description, quote_amount]
+      properties:
+        type:
+          type: string
+          const: construction
+        title:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+        location:
+          type: string
+          maxLength: 255
+        quote_amount:
+          type: integer
+          minimum: 1
+          description: Devis estimatif en FCFA (XOF).
+
+    CreateRequest:
+      oneOf:
+        - $ref: '#/components/schemas/CreateCourseRequest'
+        - $ref: '#/components/schemas/CreateServiceRequest'
+        - $ref: '#/components/schemas/CreateMaisonRequest'
+        - $ref: '#/components/schemas/CreateConstructionRequest'
+      discriminator:
+        propertyName: type
+        mapping:
+          course: '#/components/schemas/CreateCourseRequest'
+          service: '#/components/schemas/CreateServiceRequest'
+          maison: '#/components/schemas/CreateMaisonRequest'
+          construction: '#/components/schemas/CreateConstructionRequest'
+
+    Request:
+      type: object
+      required: [id, client_id, type, title, description, status, created_at]
+      properties:
+        id:
+          type: integer
+        client_id:
+          type: integer
+        type:
+          $ref: '#/components/schemas/RequestType'
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/RequestStatus'
+        selected_offer_id:
+          type: [integer, 'null']
+        location:
+          type: [string, 'null']
+        deadline:
+          type: [string, 'null']
+          format: date-time
+        budget_max:
+          type: [integer, 'null']
+        category:
+          type: [string, 'null']
+        appointment_at:
+          type: [string, 'null']
+          format: date-time
+        start_date:
+          type: [string, 'null']
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        address:
+          type: [string, 'null']
+          description: Masquée pour les intervenants avant sélection de l'offre.
+        quote_amount:
+          type: [integer, 'null']
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestItem'
+        created_at:
+          type: string
+          format: date-time
+
+    CreateOffer:
+      type: object
+      required: [price, estimated_delay_hours]
+      properties:
+        price:
+          type: integer
+          minimum: 1
+          description: Montant entier en FCFA (XOF).
+        estimated_delay_hours:
+          type: integer
+          minimum: 1
+          description: Délai estimé en heures (`delai_h`).
+
+    Offer:
+      type: object
+      required: [id, request_id, intervenant_id, price, estimated_delay_hours, status, created_at]
+      properties:
+        id:
+          type: integer
+        request_id:
+          type: integer
+        intervenant_id:
+          type: integer
+        intervenant_pseudonym:
+          type: string
+        price:
+          type: integer
+        estimated_delay_hours:
+          type: integer
+        status:
+          type: string
+          enum: [proposee, retenue, cloturee]
+        created_at:
+          type: string
+          format: date-time
+
+    AcceptOfferResponse:
+      type: object
+      required: [mission, delivery_code]
+      properties:
+        mission:
+          $ref: '#/components/schemas/Mission'
+        delivery_code:
+          type: string
+          description: Code de remise affiché une seule fois au client à l'attribution.
+
+    MissionStatus:
+      type: string
+      enum:
+        - attribuee
+        - en_cours
+        - preuve_deposee
+        - en_route
+        - livree
+        - confirmee
+        - annulee
+
+    Mission:
+      type: object
+      required: [id, request_id, offer_id, status]
+      properties:
+        id:
+          type: integer
+        request_id:
+          type: integer
+        offer_id:
+          type: integer
+        status:
+          $ref: '#/components/schemas/MissionStatus'
+        code_used_at:
+          type: [string, 'null']
+          format: date-time
+        closed_at:
+          type: [string, 'null']
+          format: date-time
+
+    MissionDetail:
+      allOf:
+        - $ref: '#/components/schemas/Mission'
+        - type: object
+          required: [steps]
+          properties:
+            steps:
+              type: array
+              items:
+                $ref: '#/components/schemas/MissionStep'
+
+    CreateMissionStep:
+      type: object
+      required: [step]
+      properties:
+        step:
+          type: string
+          enum:
+            - en_cours
+            - preuve_deposee
+            - en_route
+        note:
+          type: string
+          maxLength: 2000
+        file_id:
+          type: integer
+          minimum: 1
+          description: Identifiant d'un fichier téléversé via `POST /files`.
+
+    MissionStep:
+      type: object
+      required: [id, mission_id, step, created_by, created_at]
+      properties:
+        id:
+          type: integer
+        mission_id:
+          type: integer
+        step:
+          type: string
+          enum:
+            - en_cours
+            - preuve_deposee
+            - en_route
+            - livree
+        note:
+          type: [string, 'null']
+        file_id:
+          type: [integer, 'null']
+        created_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    DeliverMissionRequest:
+      type: object
+      required: [delivery_code]
+      properties:
+        delivery_code:
+          type: string
+          minLength: 4
+          maxLength: 32
+
+    CreateReview:
+      type: object
+      required: [rating]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          maxLength: 1000
+
+    Review:
+      type: object
+      required: [id, mission_id, author_id, rating, created_at]
+      properties:
+        id:
+          type: integer
+        mission_id:
+          type: integer
+        author_id:
+          type: integer
+        rating:
+          type: integer
+        comment:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+
+    CreateMessage:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 5000
+
+    Message:
+      type: object
+      required: [id, mission_id, content, masked, status, sender, created_at]
+      properties:
+        id:
+          type: integer
+        mission_id:
+          type: integer
+        content:
+          type: string
+          description: Contenu filtré avant diffusion (`texte_filtre`).
+        masked:
+          type: boolean
+        status:
+          type: string
+          enum: [sent, masked, blocked]
+        sender:
+          type: object
+          required: [id, pseudonym]
+          properties:
+            id:
+              type: integer
+            pseudonym:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+
+    CallToken:
+      type: object
+      required: [token, expires_at, identity]
+      properties:
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        identity:
+          type: string
+          description: Pseudonyme de l'utilisateur dans l'appel LiveKit.
+
+    CreatePayment:
+      type: object
+      required: [mission_id, amount]
+      properties:
+        mission_id:
+          type: integer
+          minimum: 1
+        milestone_id:
+          type: [integer, 'null']
+          minimum: 1
+          description: Jalon de construction associé (pour le type `construction`).
+        amount:
+          type: integer
+          minimum: 1
+          description: Montant entier en FCFA (XOF).
+
+    VerifyPaymentOtp:
+      type: object
+      required: [otp_code]
+      properties:
+        otp_code:
+          type: string
+          minLength: 4
+          maxLength: 10
+
+    PaymentStatus:
+      type: string
+      enum:
+        - initie
+        - attente_fonds
+        - sequestre
+        - attente_confirmation
+        - versement_envoye
+        - cloture
+        - litige
+        - rembourse
+
+    Payment:
+      type: object
+      required: [id, mission_id, amount, currency, status]
+      properties:
+        id:
+          type: integer
+        mission_id:
+          type: integer
+        amount:
+          type: integer
+        currency:
+          type: string
+          enum: [XOF]
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        provider_reference:
+          type: [string, 'null']
+        dispute_deadline_at:
+          type: [string, 'null']
+          format: date-time
+        confirmed_client_at:
+          type: [string, 'null']
+          format: date-time
+        confirmed_intervenant_at:
+          type: [string, 'null']
+          format: date-time
+
+    LedgerEntry:
+      type: object
+      required: [id, payment_id, type, amount, reference, created_at]
+      properties:
+        id:
+          type: integer
+        payment_id:
+          type: integer
+        type:
+          type: string
+          enum: [sequestre, sortie_intervenant, remboursement]
+        amount:
+          type: integer
+        reference:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    PaymentReceipt:
+      type: object
+      required: [payment, ledger_entries, issued_at]
+      properties:
+        payment:
+          $ref: '#/components/schemas/Payment'
+        ledger_entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LedgerEntry'
+        issued_at:
+          type: string
+          format: date-time
+
+    PaymentWebhook:
+      type: object
+      required: [event_id, payment_id, event, occurred_at]
+      properties:
+        event_id:
+          type: string
+        payment_id:
+          type: integer
+        event:
+          type: string
+          enum:
+            - payment_succeeded
+            - payment_failed
+        provider_reference:
+          type: [string, 'null']
+        occurred_at:
+          type: string
+          format: date-time
+
+    DisputeStatus:
+      type: string
+      enum:
+        - ouvert
+        - tranche
+
+    CreateDispute:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 2000
+
+    Dispute:
+      type: object
+      required: [id, payment_id, opened_by, reason, status]
+      properties:
+        id:
+          type: integer
+        payment_id:
+          type: integer
+        opened_by:
+          type: integer
+        reason:
+          type: string
+        status:
+          $ref: '#/components/schemas/DisputeStatus'
+        decided_by:
+          type: [integer, 'null']
+        decision:
+          type: [string, 'null']
+          enum: [versement, remboursement, null]
+        decided_at:
+          type: [string, 'null']
+          format: date-time
+
+    DisputeDetail:
+      allOf:
+        - $ref: '#/components/schemas/Dispute'
+        - type: object
+          required: [payment, mission_steps, files, messages]
+          properties:
+            payment:
+              $ref: '#/components/schemas/Payment'
+            mission_steps:
+              type: array
+              items:
+                $ref: '#/components/schemas/MissionStep'
+            files:
+              type: array
+              items:
+                $ref: '#/components/schemas/FileObject'
+            messages:
+              type: array
+              items:
+                $ref: '#/components/schemas/Message'
+
+    ResolveDispute:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [versement, remboursement]
+
+    Alert:
+      type: object
+      required: [id, type, detection_log_id, status]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        detection_log_id:
+          type: integer
+        status:
+          type: string
+          enum: [ouverte, traitee]
+        handled_by:
+          type: [integer, 'null']
+        decision:
+          type: [string, 'null']
+          enum: [ignorer, avertir, restreindre, null]
+        handled_at:
+          type: [string, 'null']
+          format: date-time
+
+    AlertDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [ignorer, avertir, restreindre]
+
+    UpdateAdminUser:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+
+    Setting:
+      type: object
+      required: [key, value]
+      properties:
+        key:
+          type: string
+          maxLength: 100
+        value:
+          type: string
+          maxLength: 500
+
+    Pagination:
+      type: object
+      required: [current_page, last_page, per_page, total]
+      properties:
+        current_page:
+          type: integer
+        last_page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+  responses:
+    Unauthorized:
+      description: Authentification requise ou jeton/signature invalide
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Forbidden:
+      description: Accès interdit selon le rôle ou la ressource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Conflict:
+      description: Transition d'état impossible ou opération déjà effectuée
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    ValidationError:
+      description: Données invalides
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    TooManyRequests:
+      description: Trop de tentatives, réessayer plus tard
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
