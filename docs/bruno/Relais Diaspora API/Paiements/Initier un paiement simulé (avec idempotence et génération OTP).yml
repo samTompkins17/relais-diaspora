@@ -1,0 +1,260 @@
+info:
+  name: Initier un paiement simulé (avec idempotence et génération OTP)
+  type: http
+  seq: 1
+  tags:
+    - Paiements
+
+http:
+  method: POST
+  url: "{{baseUrl}}/payments"
+  headers:
+    - name: Idempotency-Key
+      value: ""
+      description: Clé unique fournie par le client pour garantir l'idempotence.
+  body:
+    type: json
+    data: |-
+      {
+        "mission_id": 0,
+        "milestone_id": ""
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Requête idempotente déjà traitée (retourne le paiement existant)
+    request:
+      url: "{{baseUrl}}/payments"
+      method: POST
+      headers:
+        - name: Idempotency-Key
+          value: ""
+          description: Clé unique fournie par le client pour garantir l'idempotence.
+      body:
+        type: json
+        data: |-
+          {
+            "mission_id": 0,
+            "milestone_id": ""
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "mission_id": 0,
+            "milestone_id": "",
+            "amount": 0,
+            "currency": "XOF",
+            "status": "initie",
+            "provider_reference": "",
+            "confirmed_client_at": "",
+            "confirmed_intervenant_at": "",
+            "confirmation_deadline_at": ""
+          }
+  - name: 201 Response
+    description: Paiement initié et OTP envoyé
+    request:
+      url: "{{baseUrl}}/payments"
+      method: POST
+      headers:
+        - name: Idempotency-Key
+          value: ""
+          description: Clé unique fournie par le client pour garantir l'idempotence.
+      body:
+        type: json
+        data: |-
+          {
+            "mission_id": 0,
+            "milestone_id": ""
+          }
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "mission_id": 0,
+            "milestone_id": "",
+            "amount": 0,
+            "currency": "XOF",
+            "status": "initie",
+            "provider_reference": "",
+            "confirmed_client_at": "",
+            "confirmed_intervenant_at": "",
+            "confirmation_deadline_at": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/payments"
+      method: POST
+      headers:
+        - name: Idempotency-Key
+          value: ""
+          description: Clé unique fournie par le client pour garantir l'idempotence.
+      body:
+        type: json
+        data: |-
+          {
+            "mission_id": 0,
+            "milestone_id": ""
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/payments"
+      method: POST
+      headers:
+        - name: Idempotency-Key
+          value: ""
+          description: Clé unique fournie par le client pour garantir l'idempotence.
+      body:
+        type: json
+        data: |-
+          {
+            "mission_id": 0,
+            "milestone_id": ""
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 409 Response
+    description: Transition d'état impossible ou opération déjà effectuée
+    request:
+      url: "{{baseUrl}}/payments"
+      method: POST
+      headers:
+        - name: Idempotency-Key
+          value: ""
+          description: Clé unique fournie par le client pour garantir l'idempotence.
+      body:
+        type: json
+        data: |-
+          {
+            "mission_id": 0,
+            "milestone_id": ""
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 422 Response
+    description: Données invalides
+    request:
+      url: "{{baseUrl}}/payments"
+      method: POST
+      headers:
+        - name: Idempotency-Key
+          value: ""
+          description: Clé unique fournie par le client pour garantir l'idempotence.
+      body:
+        type: json
+        data: |-
+          {
+            "mission_id": 0,
+            "milestone_id": ""
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 429 Response
+    description: Trop de tentatives, réessayer plus tard
+    request:
+      url: "{{baseUrl}}/payments"
+      method: POST
+      headers:
+        - name: Idempotency-Key
+          value: ""
+          description: Clé unique fournie par le client pour garantir l'idempotence.
+      body:
+        type: json
+        data: |-
+          {
+            "mission_id": 0,
+            "milestone_id": ""
+          }
+    response:
+      status: 429
+      statusText: Too Many Requests
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |-
+  Crée le paiement au statut `initie` et génère un code OTP temporaire
+  (TTL 5 min dans Redis). Une même `Idempotency-Key` empêche la création
+  d'un doublon ; la clé est conservée pendant 24 h. Une requête répétée
+  avec la même clé retourne le paiement existant. Après un webhook
+  `payment_failed`, une nouvelle tentative crée un nouveau paiement avec
+  une nouvelle clé.
+
+  Après un paiement à l'état `echec`, une nouvelle tentative crée un nouveau paiement avec une nouvelle `Idempotency-Key`.

@@ -12,13 +12,13 @@ erDiagram
         varchar email UK
         varchar telephone
         varchar mot_de_passe_hash
-        varchar statut
+        varchar statut "inclut restreint après décision d'alerte (DDD)"
         timestamp consentement_at
     }
     intervenant_profiles {
         bigint user_id PK,FK
-        varchar type
-        varchar statut
+        varchar type "course | service | maison | construction (DDD)"
+        varchar statut "en_attente | valide | rejete (DDD)"
         varchar motif_rejet
         bigint piece_fictive FK,UK
         bigint valide_par FK
@@ -50,5 +50,6 @@ erDiagram
 %% Valeurs admises : (0,0), (0,1), (1,1), (0,N), (1,N). (1,0) est incohérent en min/max.
 
 %% Valeurs (alignées sur l'OpenAPI v1.2.0) :
-%% intervenant_profiles.statut : en_attente | valide | rejete ; motif_rejet obligatoire si rejete ; type : livreur | prestataire | gardien
+%% intervenant_profiles.statut : en_attente | valide | rejete ; motif_rejet obligatoire si rejete.
+%% Mapping métier : livreur = course ; prestataire = service ou construction ; gardien = maison.
 %% files.type : piece_identite | preuve_etape | recu_achat

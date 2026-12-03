@@ -8,7 +8,7 @@ erDiagram
     payments {
         bigint id PK
         int montant_xof
-        varchar etat
+        varchar etat "initie | attente_fonds | echec | sequestre | attente_confirmation | versement_envoye | cloture | litige | rembourse (DDD)"
         varchar cle_idempotence UK
         varchar ref_prestataire
         timestamp delai_litige_at
@@ -25,8 +25,8 @@ erDiagram
     disputes {
         bigint id PK
         text motif
-        varchar etat
-        varchar decision
+        varchar etat "ouvert | tranche (DDD)"
+        varchar decision "versement | remboursement (DDD)"
         timestamp decide_at
     }
     webhook_events {

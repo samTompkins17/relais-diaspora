@@ -1,0 +1,6 @@
+info:
+  name: Paiements
+  type: folder
+
+request:
+  auth: inherit

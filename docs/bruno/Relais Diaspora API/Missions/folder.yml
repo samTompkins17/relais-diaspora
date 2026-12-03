@@ -1,0 +1,6 @@
+info:
+  name: Missions
+  type: folder
+
+request:
+  auth: inherit

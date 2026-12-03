@@ -1,0 +1,133 @@
+info:
+  name: Valider le code OTP de connexion
+  type: http
+  seq: 6
+  tags:
+    - Authentification
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/verify-otp"
+  body:
+    type: json
+    data: |-
+      {
+        "challenge_id": "",
+        "otp_code": ""
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Connexion réussie
+    request:
+      url: "{{baseUrl}}/auth/verify-otp"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "challenge_id": "",
+            "otp_code": ""
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "user": {
+              "id": 0,
+              "pseudonym": "",
+              "role": "client",
+              "status": "actif",
+              "consent_at": ""
+            },
+            "token": "",
+            "token_type": "Bearer"
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/auth/verify-otp"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "challenge_id": "",
+            "otp_code": ""
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 422 Response
+    description: Données invalides
+    request:
+      url: "{{baseUrl}}/auth/verify-otp"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "challenge_id": "",
+            "otp_code": ""
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 429 Response
+    description: Trop de tentatives, réessayer plus tard
+    request:
+      url: "{{baseUrl}}/auth/verify-otp"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "challenge_id": "",
+            "otp_code": ""
+          }
+    response:
+      status: 429
+      statusText: Too Many Requests
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }

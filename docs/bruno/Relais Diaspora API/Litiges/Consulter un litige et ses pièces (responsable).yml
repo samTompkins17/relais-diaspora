@@ -1,0 +1,163 @@
+info:
+  name: Consulter un litige et ses pièces (responsable)
+  type: http
+  seq: 3
+  tags:
+    - Litiges
+
+http:
+  method: GET
+  url: "{{baseUrl}}/disputes/:id"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Détail du litige avec preuves associées
+    request:
+      url: "{{baseUrl}}/disputes/:id"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "payment_id": 0,
+            "opened_by": 0,
+            "reason": "",
+            "status": "ouvert",
+            "decided_by": "",
+            "decision": "versement",
+            "decided_at": "",
+            "payment": {
+              "id": 0,
+              "mission_id": 0,
+              "milestone_id": "",
+              "amount": 0,
+              "currency": "XOF",
+              "status": "initie",
+              "provider_reference": "",
+              "confirmed_client_at": "",
+              "confirmed_intervenant_at": "",
+              "confirmation_deadline_at": ""
+            },
+            "mission_steps": [
+              {
+                "id": 0,
+                "mission_id": 0,
+                "step": "en_cours",
+                "note": "",
+                "file_id": "",
+                "created_by": 0,
+                "created_at": ""
+              }
+            ],
+            "files": [
+              {
+                "id": 0,
+                "type": "piece_identite",
+                "mime": "",
+                "size": 0,
+                "created_at": ""
+              }
+            ],
+            "messages": [
+              {
+                "id": 0,
+                "mission_id": 0,
+                "content": "",
+                "masked": false,
+                "sender": {
+                  "id": 0,
+                  "pseudonym": ""
+                },
+                "created_at": ""
+              }
+            ]
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/disputes/:id"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/disputes/:id"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/disputes/:id"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }

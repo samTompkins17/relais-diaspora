@@ -1,0 +1,215 @@
+info:
+  name: Déposer un avis sur l'intervenant d'une mission clôturée (fonctionnalité S)
+  type: http
+  seq: 5
+  tags:
+    - Missions
+
+http:
+  method: POST
+  url: "{{baseUrl}}/missions/:id/reviews"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "rating": 0,
+        "comment": ""
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 201 Response
+    description: Avis enregistré
+    request:
+      url: "{{baseUrl}}/missions/:id/reviews"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "rating": 0,
+            "comment": ""
+          }
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "mission_id": 0,
+            "author_id": 0,
+            "author_pseudonym": "",
+            "intervenant_id": 0,
+            "rating": 0,
+            "comment": "",
+            "created_at": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/missions/:id/reviews"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "rating": 0,
+            "comment": ""
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/missions/:id/reviews"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "rating": 0,
+            "comment": ""
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/missions/:id/reviews"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "rating": 0,
+            "comment": ""
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 409 Response
+    description: Transition d'état impossible ou opération déjà effectuée
+    request:
+      url: "{{baseUrl}}/missions/:id/reviews"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "rating": 0,
+            "comment": ""
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 422 Response
+    description: Données invalides
+    request:
+      url: "{{baseUrl}}/missions/:id/reviews"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "rating": 0,
+            "comment": ""
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |
+  L'intervenant évalué est déduit de l'offre liée à la mission. Son identifiant
+  n'est pas accepté dans le corps de la requête.

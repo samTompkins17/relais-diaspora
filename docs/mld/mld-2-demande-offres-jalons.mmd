@@ -14,7 +14,7 @@ erDiagram
         varchar lieu
         timestamp delai
         int budget_max_xof
-        varchar statut
+        varchar statut "publiee | attribuee | annulee (DDD)"
         bigint offre_choisie_id FK
         varchar categorie
         timestamp rendez_vous_at
@@ -34,7 +34,7 @@ erDiagram
         bigint intervenant_id FK
         int prix_xof
         int delai_h
-        varchar statut
+        varchar statut "proposee | retenue | cloturee (DDD)"
     }
     construction_milestones {
         bigint id PK
@@ -58,3 +58,4 @@ erDiagram
 
 %% Cardinalités Merise : (min,max) côté entité liée ; (min,max) côté entité de départ.
 %% Valeurs admises : (0,0), (0,1), (1,1), (0,N), (1,N). (1,0) est incohérent en min/max.
+%% Le DDD ne prévoit pas l'état `terminee` pour requests.statut; la fin du parcours est portée par missions.statut.

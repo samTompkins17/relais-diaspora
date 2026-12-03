@@ -1,0 +1,23 @@
+---
+title: Diagramme d'états — Alerte de modération
+---
+stateDiagram-v2
+    direction LR
+
+    [*] --> ouverte : Une détection déclenche une alerte
+    ouverte --> traitee : Le responsable décide
+    traitee --> [*]
+
+    note right of ouverte
+      alerts.statut = ouverte.
+      Une alerte est liée à une seule
+      detection_logs.
+    end note
+
+    note right of traitee
+      alerts.statut = traitee.
+      alerts.decision = ignorer, avertir
+      ou restreindre.
+      Restreindre met users.statut
+      à restreint.
+    end note

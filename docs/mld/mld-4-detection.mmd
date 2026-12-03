@@ -18,9 +18,9 @@ erDiagram
         bigint id PK
         varchar type
         bigint detection_log_id FK,UK
-        varchar statut
+        varchar statut "ouverte | traitee (DDD)"
         bigint traite_par FK
-        varchar decision
+        varchar decision "ignorer | avertir | restreindre (DDD)"
         timestamp traite_at
     }
     users {
@@ -32,3 +32,4 @@ erDiagram
 
 %% Cardinalités Merise : (min,max) côté entité liée ; (min,max) côté entité de départ.
 %% Valeurs admises : (0,0), (0,1), (1,1), (0,N), (1,N). (1,0) est incohérent en min/max.
+%% Une décision `restreindre` met users.statut à `restreint`; l'utilisateur visé est déduit de detection_logs.user_id.

@@ -1,0 +1,6 @@
+info:
+  name: Demandes
+  type: folder
+
+request:
+  auth: inherit

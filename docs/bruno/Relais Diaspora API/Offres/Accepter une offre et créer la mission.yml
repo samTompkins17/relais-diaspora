@@ -1,0 +1,147 @@
+info:
+  name: Accepter une offre et créer la mission
+  type: http
+  seq: 3
+  tags:
+    - Offres
+
+http:
+  method: POST
+  url: "{{baseUrl}}/offers/:id/accept"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 201 Response
+    description: Mission attribuée et code de remise généré
+    request:
+      url: "{{baseUrl}}/offers/:id/accept"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "mission": {
+              "id": 0,
+              "request_id": 0,
+              "offer_id": 0,
+              "status": "attribuee",
+              "code_used_at": "",
+              "closed_at": ""
+            },
+            "delivery_code": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/offers/:id/accept"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/offers/:id/accept"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/offers/:id/accept"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 409 Response
+    description: Transition d'état impossible ou opération déjà effectuée
+    request:
+      url: "{{baseUrl}}/offers/:id/accept"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |
+  Retient l'offre choisie par le client, clôture les autres offres de la
+  demande, crée la mission au statut `attribuee` et génère le code de remise
+  à usage unique. Seul le client ayant publié la demande reçoit le code en
+  clair, une seule fois dans cette réponse ; seul son hash est conservé.

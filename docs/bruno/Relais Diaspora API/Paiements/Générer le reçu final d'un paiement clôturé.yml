@@ -1,0 +1,178 @@
+info:
+  name: Générer le reçu final d'un paiement clôturé
+  type: http
+  seq: 5
+  tags:
+    - Paiements
+
+http:
+  method: GET
+  url: "{{baseUrl}}/payments/:id/receipt"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Reçu du paiement
+    request:
+      url: "{{baseUrl}}/payments/:id/receipt"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "payment": {
+              "id": 0,
+              "mission_id": 0,
+              "milestone_id": "",
+              "amount": 0,
+              "currency": "XOF",
+              "status": "initie",
+              "provider_reference": "",
+              "confirmed_client_at": "",
+              "confirmed_intervenant_at": "",
+              "confirmation_deadline_at": ""
+            },
+            "ledger_entries": [
+              {
+                "id": 0,
+                "payment_id": 0,
+                "type": "sequestre",
+                "amount": 0,
+                "reference": "",
+                "created_at": ""
+              }
+            ],
+            "issued_at": "",
+            "reference": ""
+          }
+  - name: 200 Response
+    description: Reçu du paiement
+    request:
+      url: "{{baseUrl}}/payments/:id/receipt"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/pdf
+      body:
+        type: text
+        data: ""
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/payments/:id/receipt"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/payments/:id/receipt"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/payments/:id/receipt"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 409 Response
+    description: Transition d'état impossible ou opération déjà effectuée
+    request:
+      url: "{{baseUrl}}/payments/:id/receipt"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |
+  Généré à la volée à partir de `payments` et `ledger_entries` (aucune
+  table dédiée aux reçus).

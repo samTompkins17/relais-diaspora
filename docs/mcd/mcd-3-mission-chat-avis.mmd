@@ -7,7 +7,7 @@ erDiagram
     direction LR
     missions {
         bigint id PK
-        varchar statut
+        varchar statut "attribuee | en_cours | preuve_deposee | en_route | livree | confirmee | annulee (DDD)"
         varchar code_remise_hash
         timestamp code_utilise_at
         timestamp cloturee_at

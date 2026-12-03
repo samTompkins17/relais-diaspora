@@ -1,0 +1,137 @@
+info:
+  name: Déposer la pièce justificative d'un intervenant
+  type: http
+  seq: 5
+  tags:
+    - Authentification
+
+http:
+  method: POST
+  url: "{{baseUrl}}/intervenants/verification-document"
+  body:
+    type: json
+    data: |-
+      {
+        "specialty_type": "livreur",
+        "file_id": 0
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Profil intervenant soumis pour validation
+    request:
+      url: "{{baseUrl}}/intervenants/verification-document"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "specialty_type": "livreur",
+            "file_id": 0
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "user_id": 0,
+            "pseudonym": "",
+            "specialty_type": "livreur",
+            "document_file_id": "",
+            "status": "en_attente",
+            "rejection_reason": "",
+            "validated_by": "",
+            "validated_at": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/intervenants/verification-document"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "specialty_type": "livreur",
+            "file_id": 0
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/intervenants/verification-document"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "specialty_type": "livreur",
+            "file_id": 0
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 422 Response
+    description: Données invalides
+    request:
+      url: "{{baseUrl}}/intervenants/verification-document"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "specialty_type": "livreur",
+            "file_id": 0
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |
+  Permet à un intervenant en attente (ou rejeté) de soumettre une pièce
+  préalablement téléversée via `POST /files` pour validation par un responsable.

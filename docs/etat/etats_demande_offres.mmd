@@ -1,0 +1,32 @@
+---
+title: Cycle d'états — Demande et offres
+---
+stateDiagram-v2
+    direction LR
+
+    [*] --> publiee
+    publiee --> attribuee : Le client choisit une offre
+    publiee --> annulee : Le client annule avant l'attribution
+    attribuee --> [*]
+    annulee --> [*]
+
+    note right of publiee
+      requests.statut = publiee.
+      Chaque offre soumise a
+      offers.statut = proposee.
+    end note
+
+    note right of attribuee
+      requests.statut = attribuee.
+      L'offre choisie passe à retenue;
+      les autres offres passent à cloturee.
+      Une mission est créée avec
+      missions.statut = attribuee.
+    end note
+
+    note right of annulee
+      requests.statut = annulee.
+      Le DDD ne donne pas à requests
+      un état terminee: la fin du parcours
+      est portée par missions.statut.
+    end note

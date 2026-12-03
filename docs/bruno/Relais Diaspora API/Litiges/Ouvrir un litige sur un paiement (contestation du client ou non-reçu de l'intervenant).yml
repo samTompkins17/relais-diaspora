@@ -1,0 +1,217 @@
+info:
+  name: Ouvrir un litige sur un paiement (contestation du client ou non-reçu de l'intervenant)
+  type: http
+  seq: 1
+  tags:
+    - Litiges
+
+http:
+  method: POST
+  url: "{{baseUrl}}/payments/:id/disputes"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "",
+        "file_ids": []
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 201 Response
+    description: Litige ouvert
+    request:
+      url: "{{baseUrl}}/payments/:id/disputes"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "",
+            "file_ids": []
+          }
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "payment_id": 0,
+            "opened_by": 0,
+            "reason": "",
+            "status": "ouvert",
+            "decided_by": "",
+            "decision": "versement",
+            "decided_at": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/payments/:id/disputes"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "",
+            "file_ids": []
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/payments/:id/disputes"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "",
+            "file_ids": []
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/payments/:id/disputes"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "",
+            "file_ids": []
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 409 Response
+    description: Statut du paiement incompatible, ou délai de confirmation pas encore dépassé pour un non-reçu
+    request:
+      url: "{{baseUrl}}/payments/:id/disputes"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "",
+            "file_ids": []
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 422 Response
+    description: Données invalides
+    request:
+      url: "{{baseUrl}}/payments/:id/disputes"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "",
+            "file_ids": []
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |-
+  Deux cas, issus du cahier des charges :
+  - le **client** conteste tant que le paiement est `sequestre` ;
+  - l'**intervenant** déclare un versement non reçu lorsque le paiement est `attente_confirmation` et que `now() >= confirmation_deadline_at` (72 h par défaut).
+  Le litige gèle le paiement (`litige`). Un responsable décide ensuite du versement ou du remboursement.

@@ -1,0 +1,143 @@
+info:
+  name: Consulter le détail d'une mission et ses étapes
+  type: http
+  seq: 2
+  tags:
+    - Missions
+
+http:
+  method: GET
+  url: "{{baseUrl}}/missions/:id"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Détail de la mission
+    request:
+      url: "{{baseUrl}}/missions/:id"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "request_id": 0,
+            "offer_id": 0,
+            "status": "attribuee",
+            "code_used_at": "",
+            "closed_at": "",
+            "steps": [
+              {
+                "id": 0,
+                "mission_id": 0,
+                "step": "en_cours",
+                "note": "",
+                "file_id": "",
+                "created_by": 0,
+                "created_at": ""
+              }
+            ],
+            "payment": {
+              "id": 0,
+              "mission_id": 0,
+              "milestone_id": "",
+              "amount": 0,
+              "currency": "XOF",
+              "status": "initie",
+              "provider_reference": "",
+              "confirmed_client_at": "",
+              "confirmed_intervenant_at": "",
+              "confirmation_deadline_at": ""
+            },
+            "counterpart": {
+              "id": 0,
+              "pseudonym": ""
+            }
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/missions/:id"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/missions/:id"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/missions/:id"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }

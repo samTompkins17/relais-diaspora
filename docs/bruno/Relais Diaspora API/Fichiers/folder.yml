@@ -1,0 +1,6 @@
+info:
+  name: Fichiers
+  type: folder
+
+request:
+  auth: inherit

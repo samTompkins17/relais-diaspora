@@ -1,0 +1,165 @@
+info:
+  name: Lister les alertes de détection de contacts (responsable)
+  type: http
+  seq: 3
+  tags:
+    - Modération
+
+http:
+  method: GET
+  url: "{{baseUrl}}/moderation/alerts"
+  params:
+    - name: status
+      value: ouverte
+      type: query
+      disabled: true
+    - name: status
+      value: traitee
+      type: query
+      disabled: true
+    - name: page
+      value: "1"
+      type: query
+    - name: per_page
+      value: "1"
+      type: query
+      description: |
+        Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+        documents du projet ne définissent pas de plafond ni de valeur par défaut.
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Liste paginée des alertes
+    request:
+      url: "{{baseUrl}}/moderation/alerts"
+      method: GET
+      params:
+        - name: status
+          value: ouverte
+          type: query
+          disabled: true
+        - name: status
+          value: traitee
+          type: query
+          disabled: true
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "data": [
+              {
+                "id": 0,
+                "type": "",
+                "detection_log_id": 0,
+                "status": "ouverte",
+                "handled_by": "",
+                "decision": "ignorer",
+                "handled_at": ""
+              }
+            ],
+            "meta": {
+              "current_page": 0,
+              "last_page": 0,
+              "per_page": 0,
+              "total": 0
+            }
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/moderation/alerts"
+      method: GET
+      params:
+        - name: status
+          value: ouverte
+          type: query
+          disabled: true
+        - name: status
+          value: traitee
+          type: query
+          disabled: true
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/moderation/alerts"
+      method: GET
+      params:
+        - name: status
+          value: ouverte
+          type: query
+          disabled: true
+        - name: status
+          value: traitee
+          type: query
+          disabled: true
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }

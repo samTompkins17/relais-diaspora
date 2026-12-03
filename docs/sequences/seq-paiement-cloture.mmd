@@ -5,28 +5,42 @@ sequenceDiagram
     autonumber
     actor C as Client
     participant API as API Laravel
-    participant R as Redis
+    participant Redis as Redis
     participant DB as PostgreSQL
     participant P as Prestataire simulé
     actor I as Intervenant
+    actor Resp as Responsable
 
-    C->>API: Initier le paiement (clé d'idempotence)
-    API->>R: SET NX idem:payment (24 h)
+    opt Chantier (F16)
+        I->>API: Déclarer un jalon réalisé
+        C->>API: Valider le jalon
+        API->>DB: Renseigner construction_milestones.valide_at
+        Note over API,DB: La validation déclenche la création d'un paiement distinct.
+    end
+
+    C->>API: Initier le paiement (mission_id, clé d'idempotence, milestone_id optionnel)
+    API->>Redis: SET NX idem:payment (24 h)
     alt Clé déjà présente
         API-->>C: Requête déjà traitée, aucun doublon
     else Première requête
-        API->>R: Créer l'OTP (5 min)
+        API->>DB: INSERT payments (etat=initie, clé unique)
+        Note over API,DB: Montant calculé depuis l'offre retenue ou le jalon; jamais fourni par le client.
+        opt Paiement de construction
+            API->>DB: Relier construction_milestones.payment_id au paiement créé
+            Note over DB: Un paiement par jalon validé; montant = construction_milestones.montant_xof.
+        end
+        API->>Redis: Créer l'OTP (5 min)
         API-->>C: Code OTP envoyé
         C->>API: Saisir l'OTP
-        API->>R: Vérifier code_hash et tentatives
-        API->>DB: INSERT payments (clé_idempotence unique)
+        API->>Redis: Vérifier code_hash et compteur de tentatives
+        API->>DB: payments.etat = attente_fonds
         API->>P: Demande de paiement
         P-->>API: Webhook (event_id, timestamp, HMAC-SHA256)
         API->>API: Vérifier signature et tolérance de 300 secondes
-        API->>R: SET NX idem:webhook (24 h)
+        API->>Redis: SET NX idem:webhook (24 h)
         API->>DB: INSERT webhook_events (event_id unique)
         alt payment_succeeded
-            API->>DB: Transaction - payments séquestré + ledger_entries
+            API->>DB: Transaction - payments.etat = sequestre + ledger_entries (sequestre)
             API-->>C: Fonds séquestrés
             API-->>I: Paiement sécurisé, vous pouvez commencer
 
@@ -37,30 +51,49 @@ sequenceDiagram
             end
 
             I->>API: Déclarer la livraison
-            C-->>I: Remet le code de remise sur place
-            I->>API: Saisir le code de remise
-            API->>DB: Contrôle code_remise_hash, code_utilisé_at (usage unique)
-            API->>DB: payments.délai_litige_at = maintenant + 72 h
-            API-->>C: Livraison à confirmer
+            C-->>I: Remettre le code de remise sur place
+            loop Jusqu'à validation du code ou régénération
+                I->>API: Saisir le code de remise
+                API->>DB: Comparer avec missions.code_remise_hash
+                alt Code invalide
+                    API->>Redis: INCR code:{mission_id} (TTL 1 h)
+                    API-->>I: Code refusé
+                    opt Première tentative au-delà de 3 essais
+                        API-->>Resp: Alerte au responsable
+                        Note over API,DB: Le lien de cette alerte avec detection_logs (sources DDD: chat, description, profil) reste à préciser.
+                        C->>API: Demander un nouveau code
+                        API->>DB: Remplacer missions.code_remise_hash
+                        API->>Redis: Réinitialiser code:{mission_id}
+                        API-->>C: Nouveau code affiché une seule fois
+                    end
+                else Code valide
+                    API->>DB: missions.code_utilise_at; missions.statut = livree
+                    API->>Redis: Effacer code:{mission_id}
+                    API->>DB: payments.delai_litige_at = maintenant + 72 h
+                    API->>DB: payments.etat = attente_confirmation
+                    API-->>C: Livraison à confirmer
+                end
+            end
 
-            alt Le client confirme la réception
+            alt Le client confirme dans les 72 h
                 C->>API: Confirmer la réception
-                API->>DB: confirmé_client_at
-                API->>DB: Transaction - payments versé + ledger_entries (sortie)
-                API->>P: Versement à l'intervenant
+                API->>DB: confirme_client_at; missions.statut = confirmee; payments.etat = versement_envoye
+                API->>DB: Ajouter ledger_entries (sortie_intervenant)
+                API->>P: Déclencher le versement à l'intervenant
                 API-->>I: Versement envoyé
                 I->>API: Confirmer la réception du versement
-                API->>DB: confirmé_intervenant_at, payments clôturé, missions.clôturée_at
-                API-->>C: Reçu généré
-            else Le client ouvre un litige
-                Note over C,API: Voir seq-litige
-            else Le client ne confirme pas avant la fin du délai
-                Note over C,API: Paiement maintenu en attente ; aucun versement automatique
+                API->>DB: confirme_intervenant_at; payments.etat = cloture
+                API->>DB: missions.cloturee_at
+                API-->>C: Reçu généré depuis payments et ledger_entries
+            else Le client ouvre un litige dans les 72 h
+                Note over C,API: Voir seq-litige; après 72 h, l'ouverture est refusée.
+            else Le client reste silencieux après 72 h
+                Note over C,API: payments.etat reste en attente_confirmation; aucun versement automatique.
             end
         else payment_failed
-            API->>DB: payments.statut = echec
+            API->>DB: payments.etat = echec
             API-->>C: Paiement échoué
             C->>API: Nouvelle demande avec une nouvelle Idempotency-Key
-            Note over C,API: Reprendre le flux d'initiation et de vérification OTP
+            Note over C,API: Reprendre le flux d'initiation; un nouvel enregistrement payment est créé.
         end
     end

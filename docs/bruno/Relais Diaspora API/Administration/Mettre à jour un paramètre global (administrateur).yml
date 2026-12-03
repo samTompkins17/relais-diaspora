@@ -1,0 +1,127 @@
+info:
+  name: Mettre à jour un paramètre global (administrateur)
+  type: http
+  seq: 4
+  tags:
+    - Administration
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/admin/settings"
+  body:
+    type: json
+    data: |-
+      {
+        "key": "",
+        "value": ""
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Paramètre mis à jour
+    request:
+      url: "{{baseUrl}}/admin/settings"
+      method: PATCH
+      body:
+        type: json
+        data: |-
+          {
+            "key": "",
+            "value": ""
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "key": "",
+            "value": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/admin/settings"
+      method: PATCH
+      body:
+        type: json
+        data: |-
+          {
+            "key": "",
+            "value": ""
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/admin/settings"
+      method: PATCH
+      body:
+        type: json
+        data: |-
+          {
+            "key": "",
+            "value": ""
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 422 Response
+    description: Données invalides
+    request:
+      url: "{{baseUrl}}/admin/settings"
+      method: PATCH
+      body:
+        type: json
+        data: |-
+          {
+            "key": "",
+            "value": ""
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
