@@ -84,6 +84,19 @@ docker compose down
 
 `docker compose down -v` supprime également les volumes de données PostgreSQL, Redis et stockage local. Ne l'utilisez que si vous voulez réellement effacer ces données.
 
+### Documentation OpenAPI et API mock (optionnel)
+
+Swagger UI et Prism sont désactivés lors du démarrage normal. Pour les démarrer avec la pile Docker :
+
+```powershell
+docker compose --profile docs up --build
+```
+
+- `http://localhost/docs/` affiche le contrat OpenAPI dans Swagger UI. Sélectionnez le serveur **Mock Prism (via Nginx)** pour envoyer les requêtes vers le mock.
+- `http://localhost/mock` est le préfixe du serveur mock. Prism utilise directement les chemins déclarés dans `docs/openapi.yaml` (par exemple `/auth/login`) et n'ajoute pas le préfixe `/api/v1` défini pour l'API Laravel.
+
+Ces services passent par Nginx et le WAF; Prism ne publie pas directement son port sur l'hôte.
+
 ## Développement séparé
 
 ### Frontend

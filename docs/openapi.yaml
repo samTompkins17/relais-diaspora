@@ -18,6 +18,8 @@ servers:
     description: Environnement local (via Nginx / Docker)
   - url: http://localhost:8000/api/v1
     description: Environnement local (serveur Artisan direct)
+  - url: http://localhost/mock
+    description: Mock Prism (via Nginx; chemins OpenAPI sans préfixe /api/v1)
 
 tags:
   - name: Authentification
