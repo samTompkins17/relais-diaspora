@@ -2,31 +2,44 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Domain\Identity\UserRole;
+use App\Domain\Identity\UserStatus;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    // Modele de l'utilisateur liant les propriétés de l'utilisateur à la base de données, Représenter un compte en php et hachage automatique du mot de passe
+    use HasApiTokens;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    protected $fillable = [
+        'role',
+        'pseudonyme',
+        'email',
+        'telephone',
+        'mot_de_passe_hash',
+        'statut',
+        'consentement_at',
+    ];
+
+    protected $hidden = [
+        'mot_de_passe_hash',
+        'email',
+        'telephone',
+    ];
+
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'role' => UserRole::class,
+            'statut' => UserStatus::class,
+            'consentement_at' => 'datetime',
+            'mot_de_passe_hash' => 'hashed',
         ];
+    }
+
+    public function getAuthPassword(): string
+    {
+        return $this->mot_de_passe_hash;
     }
 }
