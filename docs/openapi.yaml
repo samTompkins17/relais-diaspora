@@ -1571,17 +1571,22 @@ components:
 
     User:
       type: object
-      required: [id, pseudonym, role, status]
+      required: [id, role, pseudonyme, email, telephone, statut, consentement_at]
       properties:
         id:
           type: integer
-        pseudonym:
-          type: string
         role:
           $ref: '#/components/schemas/UserRole'
-        status:
+        pseudonyme:
+          type: string
+        email:
+          type: string
+          format: email
+        telephone:
+          type: string
+        statut:
           $ref: '#/components/schemas/UserStatus'
-        consent_at:
+        consentement_at:
           type: [string, 'null']
           format: date-time
 
