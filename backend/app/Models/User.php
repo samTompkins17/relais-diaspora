@@ -6,11 +6,12 @@ use App\Domain\Identity\UserRole;
 use App\Domain\Identity\UserStatus;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class User extends Authenticatable
 {
     // Modele de l'utilisateur liant les propriétés de l'utilisateur à la base de données, Représenter un compte en php et hachage automatique du mot de passe
-    use HasApiTokens;
+    use HasApiTokens, HasFactory; 
 
     protected $fillable = [
         'role',
