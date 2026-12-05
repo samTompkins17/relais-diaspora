@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Application\Missions;
+
+use App\Domain\Files\FileType;
+use App\Domain\Identity\UserRole;
+use App\Domain\Missions\MissionStatus;
+use App\Models\Mission;
+use App\Models\MissionStep;
+use App\Models\StoredFile;
+use App\Models\User;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Redis;
+use Illuminate\Validation\ValidationException;
+
+final class MissionService
+{
+    private const MAX_CODE_ATTEMPTS = 3;
+    private const CODE_TTL = 3600;   // 1 heure, comme code:{mission_id} dans le DDD
+
+    /** Machine à états : transitions autorisées par déclaration d'étape. */
+    private const TRANSITIONS = [
+        'attribuee' => ['en_cours'],
+        'en_cours' => ['preuve_deposee'],
+        'preuve_deposee' => ['en_route'],
+        // en_route -> livree : uniquement par deliver() avec le code de remise
+    ];
+
+    public function listFor(User $user, ?string $status, int $perPage): LengthAwarePaginator
+    {
+        $q = Mission::with('serviceRequest', 'offer')->orderByDesc('id');
+
+        if ($user->role === UserRole::Client) {
+            $q->whereHas('serviceRequest', fn ($r) => $r->where('client_id', $user->id));
+        } else {
+            $q->whereHas('offer', fn ($o) => $o->where('intervenant_id', $user->id));
+        }
+
+        return $q->when($status, fn ($x, $s) => $x->where('statut', $s))->paginate($perPage);
+    }
+
+    public function listAll(?string $status, int $perPage): LengthAwarePaginator
+    {
+        return Mission::orderByDesc('id')
+            ->when($status, fn ($x, $s) => $x->where('statut', $s))
+            ->paginate($perPage);
+    }
+
+    public function declareStep(User $intervenant, Mission $mission, string $step, ?string $note, ?int $fileId): MissionStep
+    {
+        return DB::transaction(function () use ($intervenant, $mission, $step, $note, $fileId) {
+            $m = Mission::whereKey($mission->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($step, self::TRANSITIONS[$m->statut->value] ?? [], true)) {
+                abort(409, 'Cette étape n’est pas autorisée à ce stade de la mission.');
+            }
+
+            if ($step === MissionStatus::PreuveDeposee->value && ! $fileId) {
+                throw ValidationException::withMessages(['file_id' => ['Une preuve est obligatoire pour cette étape.']]);
+            }
+
+            if ($fileId) {
+                $this->assertUsableProof($intervenant, $fileId);
+            }
+
+            $created = MissionStep::create([
+                'mission_id' => $m->id,
+                'statut' => $step,
+                'note' => $note,
+                'fichier_id' => $fileId,
+                'cree_par' => $intervenant->id,
+            ]);
+
+            $m->update(['statut' => $step]);
+
+            return $created;
+        });
+    }
+
+    /** L'intervenant saisit le code remis sur place : en_route -> livree, code à usage unique. */
+    public function deliver(User $intervenant, Mission $mission, string $code): Mission
+    {
+        $key = "code:{$mission->id}";
+
+        if ((int) Redis::get($key) >= self::MAX_CODE_ATTEMPTS) {
+            abort(429, 'Trop de tentatives. Le client peut régénérer le code de remise.');
+        }
+
+        return DB::transaction(function () use ($intervenant, $mission, $code, $key) {
+            $m = Mission::whereKey($mission->id)->lockForUpdate()->firstOrFail();
+
+            if ($m->statut !== MissionStatus::EnRoute || $m->code_utilise_at !== null) {
+                abort(409, 'La livraison ne peut être validée que lorsque la mission est en route.');
+            }
+
+            if (! Hash::check($code, $m->code_remise_hash)) {
+                if (Redis::incr($key) === 1) {
+                    Redis::expire($key, self::CODE_TTL);
+                }
+
+                throw ValidationException::withMessages(['delivery_code' => ['Code de remise incorrect.']]);
+            }
+
+            $m->update(['statut' => MissionStatus::Livree, 'code_utilise_at' => now()]);
+
+            MissionStep::create([
+                'mission_id' => $m->id,
+                'statut' => MissionStatus::Livree,
+                'cree_par' => $intervenant->id,
+            ]);
+
+            Redis::del($key);
+
+            return $m;
+        });
+    }
+
+    /** Nouveau code en clair (une seule fois) ; l'ancien est invalidé immédiatement. */
+    public function regenerateCode(Mission $mission): string
+    {
+        return DB::transaction(function () use ($mission) {
+            $m = Mission::whereKey($mission->id)->lockForUpdate()->firstOrFail();
+
+            $open = [MissionStatus::Attribuee, MissionStatus::EnCours, MissionStatus::PreuveDeposee, MissionStatus::EnRoute];
+            if (! in_array($m->statut, $open, true)) {
+                abort(409, 'Le code ne peut plus être régénéré pour cette mission.');
+            }
+
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $m->update(['code_remise_hash' => Hash::make($code)]);
+            Redis::del("code:{$m->id}");   // le compteur d'essais repart à zéro
+
+            return $code;
+        });
+    }
+
+    private function assertUsableProof(User $user, int $fileId): void
+    {
+        $file = StoredFile::find($fileId);
+
+        $ok = $file
+            && (int) $file->proprietaire_id === $user->id
+            && in_array($file->type, [FileType::PreuveEtape, FileType::RecuAchat], true)
+            && ! MissionStep::where('fichier_id', $file->id)->exists();
+
+        if (! $ok) {
+            throw ValidationException::withMessages(['file_id' => ['Fichier invalide ou déjà utilisé.']]);
+        }
+    }
+}
