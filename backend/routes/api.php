@@ -3,7 +3,9 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\FileController;
 use App\Http\Controllers\Api\V1\IntervenantController;
+use App\Http\Controllers\Api\V1\MissionController;
 use App\Http\Controllers\Api\V1\ModerationIntervenantController;
+use App\Http\Controllers\Api\V1\ModerationMissionController;
 use App\Http\Controllers\Api\V1\OfferController;
 use App\Http\Controllers\Api\V1\RequestController;
 use Illuminate\Support\Facades\Route;
@@ -29,9 +31,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('intervenants/verification-document',
         [IntervenantController::class, 'submitDocument'])->middleware('role:intervenant');
 
+    // Modération (responsable)
     Route::prefix('moderation')->middleware('role:responsable')->group(function () {
         Route::get('intervenants', [ModerationIntervenantController::class, 'index']);
         Route::post('intervenants/{profile}/decision', [ModerationIntervenantController::class, 'decide']);
+        Route::get('missions', [ModerationMissionController::class, 'index']);
     });
 
     // Demandes et offres
@@ -39,6 +43,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('requests', [RequestController::class, 'index']);
         Route::get('requests/{serviceRequest}', [RequestController::class, 'show']);
         Route::get('requests/{serviceRequest}/offers', [OfferController::class, 'index']);
+
+        // Missions
+        Route::get('missions', [MissionController::class, 'index']);
+        Route::get('missions/{mission}', [MissionController::class, 'show']);
     });
 
     Route::middleware('role:client')->group(function () {
@@ -46,8 +54,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('requests/{serviceRequest}', [RequestController::class, 'update']);
         Route::post('requests/{serviceRequest}/cancel', [RequestController::class, 'cancel']);
         Route::post('offers/{offer}/accept', [OfferController::class, 'accept']);
+        Route::post('missions/{mission}/delivery-code/regenerate', [MissionController::class, 'regenerateCode']);
     });
 
-    Route::post('requests/{serviceRequest}/offers', [OfferController::class, 'store'])
-        ->middleware('role:intervenant');
+    Route::middleware('role:intervenant')->group(function () {
+        Route::post('requests/{serviceRequest}/offers', [OfferController::class, 'store']);
+        Route::post('missions/{mission}/steps', [MissionController::class, 'storeStep']);
+        Route::post('missions/{mission}/deliver', [MissionController::class, 'deliver']);
+    });
 });
