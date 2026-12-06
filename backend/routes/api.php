@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DisputeController;
 use App\Http\Controllers\Api\V1\FileController;
 use App\Http\Controllers\Api\V1\IntervenantController;
 use App\Http\Controllers\Api\V1\MessageController;
@@ -9,7 +10,9 @@ use App\Http\Controllers\Api\V1\ModerationAlertController;
 use App\Http\Controllers\Api\V1\ModerationIntervenantController;
 use App\Http\Controllers\Api\V1\ModerationMissionController;
 use App\Http\Controllers\Api\V1\OfferController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\RequestController;
+use App\Http\Controllers\Api\V1\WebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -24,6 +27,9 @@ Route::prefix('auth')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
     });
 });
+
+// Notification serveur à serveur du prestataire simulé : pas de jeton, la signature fait foi.
+Route::post('webhooks/psp', WebhookController::class)->middleware('throttle:120,1,psp');
 
 Route::middleware('auth:sanctum')->group(function () {
     // Fichiers et vérification des intervenants
@@ -42,7 +48,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('alerts/{alert}/decision', [ModerationAlertController::class, 'decide']);
     });
 
-    // Demandes, offres, missions et chat
+    // Litiges (responsable)
+    Route::middleware('role:responsable')->group(function () {
+        Route::get('disputes', [DisputeController::class, 'index']);
+        Route::get('disputes/{dispute}', [DisputeController::class, 'show']);
+        Route::post('disputes/{dispute}/resolve', [DisputeController::class, 'resolve']);
+    });
+
+    // Demandes, offres, missions, chat, paiements : client et intervenant
     Route::middleware('role:client,intervenant')->group(function () {
         Route::get('requests', [RequestController::class, 'index']);
         Route::get('requests/{serviceRequest}', [RequestController::class, 'show']);
@@ -53,7 +66,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('missions/{mission}/messages', [MessageController::class, 'index']);
         Route::post('missions/{mission}/messages', [MessageController::class, 'store'])
-            ->middleware('throttle:30,1');
+            ->middleware('throttle:30,1,chat');
+
+        Route::get('payments/{payment}', [PaymentController::class, 'show']);
+        Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt']);
+        Route::post('payments/{payment}/disputes', [DisputeController::class, 'store']);
     });
 
     Route::middleware('role:client')->group(function () {
@@ -62,11 +79,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('requests/{serviceRequest}/cancel', [RequestController::class, 'cancel']);
         Route::post('offers/{offer}/accept', [OfferController::class, 'accept']);
         Route::post('missions/{mission}/delivery-code/regenerate', [MissionController::class, 'regenerateCode']);
+
+        Route::post('payments', [PaymentController::class, 'store'])->middleware('throttle:20,1,payments');
+        Route::post('payments/{payment}/verify-otp', [PaymentController::class, 'verifyOtp'])
+            ->middleware('throttle:20,1,payments');
+        Route::post('payments/{payment}/confirm-client', [PaymentController::class, 'confirmClient']);
     });
 
     Route::middleware('role:intervenant')->group(function () {
         Route::post('requests/{serviceRequest}/offers', [OfferController::class, 'store']);
         Route::post('missions/{mission}/steps', [MissionController::class, 'storeStep']);
         Route::post('missions/{mission}/deliver', [MissionController::class, 'deliver']);
+        Route::post('payments/{payment}/confirm-intervenant', [PaymentController::class, 'confirmIntervenant']);
     });
 });
