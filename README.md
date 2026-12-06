@@ -11,6 +11,7 @@ Relais Diaspora est un projet de plateforme web destinée à mettre en relation 
 - [Technologies](#technologies)
 - [Démarrage complet avec Docker](#démarrage-complet-avec-docker)
 - [Développement séparé](#développement-séparé)
+- [Relier l'API, le backend et le frontend](#relier-lapi-le-backend-et-le-frontend)
 - [Contrat API et conception](#contrat-api-et-conception)
 - [Vérifications et intégration continue](#vérifications-et-intégration-continue)
 - [État actuel et principes de contribution](#état-actuel-et-principes-de-contribution)
@@ -120,6 +121,37 @@ php artisan serve --host=127.0.0.1 --port=8000
 L'API Laravel est alors normalement disponible sous `http://127.0.0.1:8000/api`. La route réellement présente actuellement est `GET /api/user`; voir [backend/README.md](backend/README.md) pour les prérequis, tests et limites actuelles.
 
 Le serveur Vite n'a pas de proxy API défini dans sa configuration actuelle. Lorsqu'une fonctionnalité frontend appellera Laravel en développement séparé, configurez le proxy ou la politique CORS adaptée avant d'effectuer des requêtes entre les deux origines.
+
+## Relier l'API, le backend et le frontend
+
+Le frontend envoie ses requêtes avec le client Axios de `frontend/src/api/client.ts`. Son URL de base est `VITE_API_BASE_URL` si cette variable est définie, sinon `/api/v1`. Les fonctions d'accès aux demandes et aux offres se trouvent dans `frontend/src/api/requests.ts`. Elles appellent le contrat OpenAPI, mais leurs routes ne sont pas encore implémentées dans Laravel.
+
+### Avec Docker
+
+Utilisez l'adresse publique du site comme origine unique : le navigateur appelle `http://localhost/api/v1/...`, puis Nginx transmet les requêtes `/api` au service Laravel. Le frontend ne doit pas appeler le nom interne Docker `backend` : ce nom n'est résolu que dans le réseau des conteneurs. Aucun réglage d'URL distinct n'est nécessaire pour le démarrage Docker standard.
+
+### En développement séparé
+
+Vite et Laravel utilisent des origines différentes. Dans le terminal PowerShell du frontend, indiquez l'URL de l'API avant de démarrer Vite :
+
+```powershell
+Set-Location frontend
+$env:VITE_API_BASE_URL = "http://127.0.0.1:8000/api/v1"
+npm run dev
+```
+
+Cette variable est intégrée au code livré au navigateur : elle ne doit contenir aucun secret. Les appels directs depuis `http://localhost:5173` nécessitent aussi d'autoriser cette origine dans la configuration CORS du backend. Le dépôt ne fournit pas actuellement de configuration CORS dédiée. Autre possibilité : ajouter un proxy de développement Vite vers Laravel et conserver l'URL relative `/api/v1`.
+
+### Implémenter et connecter une route
+
+1. Vérifiez le chemin, la méthode HTTP, les paramètres, le format JSON et l'authentification dans [docs/openapi.yaml](docs/openapi.yaml).
+2. Implémentez la route et son traitement dans Laravel, en respectant le préfixe `/api/v1`, puis ajoutez les validations, autorisations et tests backend nécessaires.
+3. Vérifiez la route réellement exposée avec `Set-Location backend; php artisan route:list --path=api`. Le fichier `backend/routes/api.php` contient actuellement seulement `GET /api/user` (protégé par Sanctum) : il n'existe pas encore de routes métier `/api/v1`.
+4. Appelez la route depuis le frontend avec `apiClient` ou une fonction dédiée dans `frontend/src/api/requests.ts`. Remplacez les données de démonstration de l'écran concerné et traitez explicitement les états de chargement, d'erreur, de validation et de liste vide.
+5. Si la route exige un jeton Bearer, transmettez-le avec `setApiAccessToken(token)` depuis le client API. Le parcours de connexion/OTP de démonstration ne fournit pas encore de jeton Laravel.
+6. Vérifiez le parcours dans le navigateur, puis lancez `npm run check` dans `frontend/` et `composer check` dans `backend/`.
+
+Le chemin déclaré dans OpenAPI décrit la cible, pas une route disponible par défaut. Tant qu'une opération n'est pas ajoutée à Laravel, un appel frontend correspondant peut échouer (par exemple avec une réponse 404) : ne le masquez pas avec des données de démonstration présentées comme provenant du serveur.
 
 ## Contrat API et conception
 
