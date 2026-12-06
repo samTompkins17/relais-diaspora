@@ -116,6 +116,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # Laravel boot + migrations can exceed the image's default health-check window.
+    healthcheck:
+      test: ["CMD-SHELL", "SCRIPT_NAME=/up SCRIPT_FILENAME=/var/www/html/public/index.php REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      start_period: 120s
+      retries: 5
     networks:
       - app
       - data
