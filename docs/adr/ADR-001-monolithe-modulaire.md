@@ -6,7 +6,7 @@
 
 ## 1. Contexte
 
-Relais Diaspora est une application web progressive (PWA) permettant à des clients situés à l’étranger de publier des demandes, de choisir des intervenants, de suivre des missions et d’effectuer des paiements simulés. La plateforme intègre également une messagerie avec détection des tentatives d’échange de contacts, des appels audio et un back-office.
+Relais Diaspora est une application web progressive (PWA) permettant à des clients situés à l’étranger de publier des demandes, de choisir des intervenants, de suivre des missions et d’effectuer des paiements. La plateforme intègre également une messagerie avec détection des tentatives d’échange de contacts, des appels audio et un back-office.
 
 Le projet doit être réalisé en huit jours par un binôme. L’architecture doit séparer les responsabilités tout en restant simple à développer, tester et déployer. Le cahier des charges prévoit un **monolithe modulaire, API-first**, organisé autour des domaines Identité, Demandes, Messagerie, Modération et Paiement.
 
@@ -30,7 +30,16 @@ L’application sera organisée autour des modules métier suivants :
 - **Modération :** détection des coordonnées, journalisation et alertes.
 - **Paiement :** séquestre simulé, confirmations et gestion des litiges.
 
-Les couches de l’application seront séparées : présentation, cas d’utilisation, domaine et infrastructure.
+### Organisation concrète du code
+
+Les responsabilités sont réparties dans les dossiers Laravel existants, plutôt que dans un dossier séparé pour chaque couche :
+
+- **Entrée et présentation HTTP :** `backend/routes/` et `backend/app/Http/` (contrôleurs, validation des requêtes, middleware et ressources JSON).
+- **Cas d’utilisation :** `backend/app/Application/`, organisé par module (`Identity`, `Requests`, `Missions`, `Moderation`, `Payments`, `Admin`, `Calls` et `Files`). Ces services coordonnent les actions de l’application.
+- **Domaine :** `backend/app/Domain/`, également organisé par module. On y trouve principalement les énumérations et les règles propres au métier.
+- **Accès aux données et intégration Laravel :** `backend/app/Models/` pour Eloquent, `backend/app/Policies/` pour les autorisations, `backend/app/Jobs/` et `backend/app/Console/` pour les traitements asynchrones et commandes. Il n’existe pas de dossier `Infrastructure` dédié.
+
+Cette structure décrit l’organisation du code telle qu’elle existe; elle ne signifie pas que chaque classe respecte déjà parfaitement ces limites. Par exemple, `backend/app/Domain/Identity/VerificationService.php` et `backend/app/Domain/Files/FileService.php` déclarent le namespace `App\Application\...`, tandis que les services correspondants sont aussi présents sous `backend/app/Application/`. Ce décalage doit être résorbé afin que le chemin, le namespace et l’emplacement de chaque responsabilité soient cohérents.
 
 L’API REST sera accessible sous le préfixe `/api/v1`. La PWA React consommera cette API. Une future application mobile pourra réutiliser le même contrat d’API et les mêmes fonctionnalités métier.
 
