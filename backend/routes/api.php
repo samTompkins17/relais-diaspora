@@ -1,6 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminAuditLogController;
+use App\Http\Controllers\Api\V1\AdminSettingController;
+use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CallController;
 use App\Http\Controllers\Api\V1\DisputeController;
 use App\Http\Controllers\Api\V1\FileController;
 use App\Http\Controllers\Api\V1\IntervenantController;
@@ -39,6 +43,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('intervenants/verification-document',
         [IntervenantController::class, 'submitDocument'])->middleware('role:intervenant');
 
+    // Administration (administrateur)
+    Route::prefix('admin')->middleware('role:administrateur')->group(function () {
+        Route::get('users', [AdminUserController::class, 'index']);
+        Route::patch('users/{user}', [AdminUserController::class, 'update']);
+        Route::get('settings', [AdminSettingController::class, 'index']);
+        Route::patch('settings', [AdminSettingController::class, 'update']);
+        Route::get('audit-logs', [AdminAuditLogController::class, 'index']);
+    });
+
     // Modération (responsable)
     Route::prefix('moderation')->middleware('role:responsable')->group(function () {
         Route::get('intervenants', [ModerationIntervenantController::class, 'index']);
@@ -55,7 +68,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('disputes/{dispute}/resolve', [DisputeController::class, 'resolve']);
     });
 
-    // Demandes, offres, missions, chat, paiements : client et intervenant
+    // Demandes, offres, missions, chat, appels, paiements : client et intervenant
     Route::middleware('role:client,intervenant')->group(function () {
         Route::get('requests', [RequestController::class, 'index']);
         Route::get('requests/{serviceRequest}', [RequestController::class, 'show']);
@@ -67,6 +80,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('missions/{mission}/messages', [MessageController::class, 'index']);
         Route::post('missions/{mission}/messages', [MessageController::class, 'store'])
             ->middleware('throttle:30,1,chat');
+
+        Route::post('missions/{mission}/call-token', [CallController::class, 'token'])
+            ->middleware('throttle:10,1,call');
 
         Route::get('payments/{payment}', [PaymentController::class, 'show']);
         Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt']);
