@@ -3,7 +3,7 @@
 Relais Diaspora est un projet de plateforme web destinée à mettre en relation des clients de la diaspora avec des intervenants locaux. La cible fonctionnelle prévoit des demandes de services, des offres, le suivi des missions, une messagerie protégeant les coordonnées personnelles et un paiement simulé.
 
 > [!IMPORTANT]
-> Le dépôt contient actuellement les bases techniques et les documents de conception, mais pas encore l'ensemble des fonctionnalités décrites par le cahier des charges. Le frontend est encore l'écran de démarrage React/Vite et l'API Laravel ne contient qu'une route utilisateur de démonstration. Les parcours métier de `docs/openapi.yaml` sont un contrat cible, pas la preuve qu'ils sont déjà implémentés. Consultez les README du [frontend](frontend/README.md) et du [backend](backend/README.md) avant de commencer une fonctionnalité.
+> Le dépôt ne contient pas encore l'ensemble des fonctionnalités décrites par le cahier des charges. Le frontend est une maquette interactive en mode démonstration et l'API Laravel ne contient qu'une route utilisateur de démonstration. Les parcours métier de `docs/openapi.yaml` sont un contrat cible, pas la preuve qu'ils sont déjà implémentés. Consultez les README du [frontend](frontend/README.md) et du [backend](backend/README.md) avant de commencer une fonctionnalité.
 
 ## Sommaire
 
@@ -41,7 +41,7 @@ Relais Diaspora est un projet de plateforme web destinée à mettre en relation 
 
 | Partie | Technologies configurées |
 |---|---|
-| Interface | React 19, Vite 8, JavaScript/JSX et outillage TypeScript |
+| Interface | React 19, TypeScript, Vite 8 |
 | API | PHP 8.4, Laravel 13, Sanctum |
 | Données | PostgreSQL 18 et Redis 7 dans Docker Compose |
 | Temps réel | Laravel Reverb est configuré dans l'environnement Docker |
@@ -88,15 +88,16 @@ docker compose down
 
 ### Frontend
 
-Dans un terminal :
+Le frontend mobile-first reprend les écrans d'accès de la maquette : connexion, création de compte et vérification OTP. Après vérification en mode démonstration, les parcours client, intervenant, responsable et administrateur restent disponibles. Les actions restent locales : elles n'appellent pas encore les routes métier Laravel et ne réalisent aucun paiement réel.
+
+Depuis la racine, installez les dépendances du frontend une fois, puis démarrez Vite :
 
 ```powershell
-Set-Location frontend
-npm ci
+npm --prefix frontend ci
 npm run dev
 ```
 
-Vite affiche l'adresse locale, normalement `http://localhost:5173`. Le frontend actuel est un écran de démarrage; les instructions de développement et les scripts sont détaillés dans [frontend/README.md](frontend/README.md).
+`npm run dev`, `npm run build` et `npm run check` à la racine délèguent leurs tâches au frontend. Vite affiche l'adresse locale, normalement `http://localhost:5173`. Vous pouvez aussi exécuter `Set-Location frontend`, puis `npm ci` et `npm run dev`. Les instructions de développement, les tests et la future intégration API sont détaillés dans [frontend/README.md](frontend/README.md).
 
 ### Backend
 

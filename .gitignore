@@ -19,6 +19,7 @@ node_modules/
 /frontend/dist/
 /frontend/dist-ssr/
 /frontend/coverage/
+/frontend/tsconfig.tsbuildinfo
 
 /docker/waf/logs/
 

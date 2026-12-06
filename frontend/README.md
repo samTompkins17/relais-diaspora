@@ -1,23 +1,11 @@
 # Frontend — Relais Diaspora
 
-Ce dossier contient l'interface web React construite avec Vite. Ce guide décrit l'état réellement présent dans le dépôt, les commandes disponibles et la façon de préparer les prochaines intégrations.
+Interface mobile-first React, TypeScript et Vite pour Relais Diaspora. Le parcours d'accès reprend les écrans de connexion, de création de compte et de vérification OTP de la maquette. Les données et actions restent locales au navigateur et ne déclenchent pas de requêtes métier. Le contrat backend cible est décrit dans [../docs/openapi.yaml](../docs/openapi.yaml) ; il ne garantit pas que toutes les routes y soient déjà implémentées.
 
-> [!IMPORTANT]
-> Le frontend est actuellement le projet de démarrage Vite/React : `src/App.jsx` affiche encore la page « Get started » avec le compteur d'exemple. Il n'y a pas encore de parcours Relais Diaspora, d'appel à l'API Laravel, de manifeste PWA ni de service worker dans `frontend/`. Le contrat métier prévu se trouve dans [../docs/openapi.yaml](../docs/openapi.yaml), mais toutes ses routes ne sont pas encore implémentées côté backend.
-
-## Prérequis
+## Prérequis et lancement
 
 - Node.js 24 (version employée par la CI et l'image Docker).
 - npm, inclus avec Node.js.
-
-Vérifiez les versions :
-
-```powershell
-node --version
-npm --version
-```
-
-## Installation et serveur de développement
 
 Depuis la racine du dépôt :
 
@@ -27,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrez l'adresse affichée par Vite, normalement `http://localhost:5173`. Le serveur recharge les changements via HMR. Après modification de `package-lock.json`, relancez `npm ci` pour installer les versions verrouillées.
+Ouvrez l'adresse affichée par Vite, normalement `http://localhost:5173`.
 
 ## Commandes disponibles
 
@@ -44,65 +32,51 @@ Ouvrez l'adresse affichée par Vite, normalement `http://localhost:5173`. Le ser
 | `npm run preview` | Sert localement le build pour inspection |
 | `npm run check` | Enchaîne lint, typecheck, tests et build |
 
-La CI exécute séparément lint, typecheck, tests et build. `npm run check` est un raccourci pratique pour reproduire l'ensemble de ces vérifications localement.
+## Écrans et données de démonstration
 
-## Organisation
+L'écran d'accès présente une connexion sur fond illustré, un formulaire de création de compte Client/Intervenant et les états de confirmation OTP (saisie, erreur, expiration et blocage temporaire). En démo, `123456` valide le code ou le bouton « Continuer sans code (démo) » ouvre directement l'espace choisi. Le sélecteur « Accéder aux espaces de démonstration » permet aussi de prévisualiser les quatre rôles. Ces parcours viennent du cahier des charges et ne sont pas tous représentés par la maquette d'accès. Ils couvrent notamment les demandes, les offres, la messagerie, le suivi, les preuves, le paiement simulé et les litiges. Les emplacements destinés aux photos et aux pièces justificatives sont volontairement laissés vides.
+
+Le sélecteur d'espace sert à prévisualiser les rôles et n'est pas une authentification. Les actions affichent un retour local seulement : elles ne créent pas de vraies missions, n'envoient pas de messages, ne valident pas de comptes et n'effectuent aucun paiement. Les montants, profils et activités affichés sont des exemples.
+
+## Organisation utile
 
 ```text
 frontend/
-├── index.html             # Document HTML racine
-├── package.json           # Dépendances et scripts npm
-├── package-lock.json      # Versions npm verrouillées
-├── vite.config.js         # Configuration Vite et plugin React
-├── tsconfig.json          # Configuration TypeScript
-├── eslint.config.js       # Règles ESLint
-├── vitest.config.ts       # Configuration de Vitest
-├── public/                # Ressources servies sans transformation par Vite
+├── index.html
+├── vite.config.js              # Vite, Tailwind et génération PWA
 └── src/
-    ├── main.jsx           # Monte l'application React
-    ├── App.jsx            # Écran de démarrage actuel
-    ├── App.css             # Styles de l'écran d'exemple
-    ├── index.css           # Styles globaux
-    ├── assets/             # Images et SVG importés par le code
-    └── tests/              # Tests Vitest
+    ├── app-model.ts            # Rôles, écrans et navigation
+    ├── main.tsx                # Point d'entrée React
+    ├── App.tsx                 # Orchestration des parcours et états partagés
+    ├── App.css                 # Styles de l'interface
+    ├── index.css               # Styles globaux
+    ├── api/
+    │   ├── client.ts           # Instance HTTP et configuration du jeton
+    │   ├── requests.ts         # Accès typés aux demandes et offres
+    │   └── types.ts            # Types alignés sur le contrat OpenAPI
+    ├── components/ui.tsx       # Boutons, cartes, champs et navigation
+    ├── lib/contact-filter.ts   # Masquage local des coordonnées dans le chat
+    ├── pages/                  # Accueil, connexion et écrans par rôle
+    └── tests/                  # Tests Vitest
 ```
 
-Le code applicatif observé est en `.jsx`; l'outillage TypeScript est configuré pour la vérification du projet. Respectez les conventions du code existant et vérifiez `npm run typecheck` si vous ajoutez ou modifiez des fichiers TypeScript.
+## Préparer l'intégration Laravel
 
-## Connexion au backend
+Le client Axios utilise `/api/v1` par défaut, compatible avec le routage local par proxy/Nginx. Si le backend est servi sur une autre origine, définissez `VITE_API_BASE_URL` (par exemple `http://localhost:8000/api/v1`) dans l'environnement Vite et configurez CORS côté backend. Les variables `VITE_*` sont publiques dans le bundle : n'y placez jamais de secret.
 
-Le projet n'a actuellement ni client HTTP métier ni proxy API configuré dans `vite.config.js`. Les variables de build `VITE_API_URL`, Reverb et LiveKit sont déclarées pour l'image Docker, mais aucun code frontend actuel ne les consomme.
+Les fonctions `listRequests`, `createRequest`, `listOffers` et `createOffer` dans `src/api/requests.ts` suivent les chemins et schémas correspondants de `docs/openapi.yaml`. `setApiAccessToken` configure le jeton Bearer en mémoire; la stratégie d'authentification et son cycle de vie devront être raccordés au parcours login/OTP du backend. Le client ne masque pas les erreurs HTTP.
 
-Pour le développement de l'interface seule, aucune configuration API n'est nécessaire. Pour brancher Laravel en serveur séparé :
+Avant de connecter un écran :
 
-1. Vérifiez la route existante et son comportement dans `backend/routes/api.php`.
-2. Comparez-la au contrat cible [../docs/openapi.yaml](../docs/openapi.yaml); ne supposez pas que toutes les routes décrites sont déjà disponibles.
-3. Configurez explicitement le proxy Vite ou CORS avant d'appeler une origine différente.
-4. Gérez les erreurs et états de chargement dans l'interface, et ajoutez des tests pour le comportement introduit.
-
-La pile Docker sert le frontend et achemine `/api` depuis Nginx vers Laravel. Cela ne rend pas les routes prévues par le contrat fonctionnelles si elles n'ont pas encore été codées.
-
-## Contrat fonctionnel prévu
-
-OpenAPI décrit notamment l'authentification, les fichiers, les demandes, les offres, les missions, les avis, les paiements, les litiges, les messages et les appels. Pour afficher les avis d'un intervenant, le contrat prévoit `GET /api/v1/intervenants/{id}/reviews` avec une liste paginée, le pseudonyme public de l'auteur, les notes/commentaires et un résumé (moyenne et nombre d'avis). La création est prévue par `POST /api/v1/missions/{id}/reviews`; l'intervenant évalué est déduit de l'offre liée à la mission.
-
-Ces opérations sont décrites dans le contrat cible, mais ne sont pas encore implémentées côté backend ni intégrées dans l'interface. Avant de coder une intégration, consultez le schéma de la route exacte et vérifiez son implémentation backend.
-
-Les exigences de conception à conserver lors de l'implémentation comprennent :
-
-- Ne pas afficher les coordonnées personnelles d'autres utilisateurs; utiliser le pseudonyme prévu.
-- Traiter explicitement les champs pouvant être absents ou masqués, comme une adresse avant acceptation d'une offre.
-- Représenter les montants en XOF selon les schémas de l'API (entiers lorsque le contrat le demande).
-- Envoyer les messages par l'API prévue afin que les contrôles métier côté serveur puissent s'appliquer.
-- Pour un paiement, respecter l'idempotence et le parcours de vérification décrits par le contrat; ne jamais simuler une confirmation côté interface.
-
-Ces règles décrivent les exigences de conception; elles ne signifient pas que les écrans ou intégrations existent déjà.
+1. Vérifiez la route exacte dans OpenAPI **et** sa disponibilité réelle dans Laravel.
+2. Remplacez les données/actions de démonstration de l'écran par les fonctions API et gérez explicitement chargement, erreur, validation et états vides.
+3. Gardez les adresses de logement masquées avant sélection d'une offre et ne révélez pas de coordonnées personnelles dans la messagerie.
+4. Respectez les états de mission, la confirmation avant clôture et les règles de paiement du backend. Toute fonctionnalité de paiement affichée ici est uniquement illustrative.
+5. Ajoutez des tests ciblés pour le comportement connecté à l'API.
 
 ## PWA et Docker
 
-Le dépôt décrit une cible PWA et la configuration Nginx réserve des chemins pour un manifeste et un service worker. Cependant, `frontend/` ne contient actuellement pas de manifeste, de service worker ni de plugin PWA configuré. Ne considérez donc pas le build actuel comme installable/hors-ligne sans implémenter et tester ces éléments.
-
-Depuis la racine, `docker compose up --build` construit l'image frontend et la sert via Nginx (avec WAF). Consultez le [README global](../README.md) pour les ports et les instructions de lancement complet.
+Vite génère le manifeste et le service worker via `vite-plugin-pwa` (mise à jour automatique). Testez le build de production dans le navigateur pour valider l'installation et le comportement hors ligne. Depuis la racine, `docker compose up --build` construit l'image frontend et la sert via Nginx; consultez le [README global](../README.md) pour le lancement complet.
 
 ## Avant de soumettre une modification
 
@@ -111,5 +85,3 @@ Depuis `frontend/` :
 ```powershell
 npm run check
 ```
-
-Ajoutez des tests ciblés aux comportements nouveaux ou corrigés. N'ajoutez pas de secrets dans le code ou les variables `VITE_*` : ces variables sont intégrées au bundle navigateur et ne peuvent pas servir à protéger une clé confidentielle.
