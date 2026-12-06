@@ -3,7 +3,9 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\FileController;
 use App\Http\Controllers\Api\V1\IntervenantController;
+use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\MissionController;
+use App\Http\Controllers\Api\V1\ModerationAlertController;
 use App\Http\Controllers\Api\V1\ModerationIntervenantController;
 use App\Http\Controllers\Api\V1\ModerationMissionController;
 use App\Http\Controllers\Api\V1\OfferController;
@@ -36,17 +38,22 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('intervenants', [ModerationIntervenantController::class, 'index']);
         Route::post('intervenants/{profile}/decision', [ModerationIntervenantController::class, 'decide']);
         Route::get('missions', [ModerationMissionController::class, 'index']);
+        Route::get('alerts', [ModerationAlertController::class, 'index']);
+        Route::post('alerts/{alert}/decision', [ModerationAlertController::class, 'decide']);
     });
 
-    // Demandes et offres
+    // Demandes, offres, missions et chat
     Route::middleware('role:client,intervenant')->group(function () {
         Route::get('requests', [RequestController::class, 'index']);
         Route::get('requests/{serviceRequest}', [RequestController::class, 'show']);
         Route::get('requests/{serviceRequest}/offers', [OfferController::class, 'index']);
 
-        // Missions
         Route::get('missions', [MissionController::class, 'index']);
         Route::get('missions/{mission}', [MissionController::class, 'show']);
+
+        Route::get('missions/{mission}/messages', [MessageController::class, 'index']);
+        Route::post('missions/{mission}/messages', [MessageController::class, 'store'])
+            ->middleware('throttle:30,1');
     });
 
     Route::middleware('role:client')->group(function () {
