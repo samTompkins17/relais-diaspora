@@ -1,9 +1,9 @@
 # Backend — Relais Diaspora
 
-Ce dossier contient l'application API Laravel. Le backend est destiné à fournir les règles métier et les données consommées par le frontend; ce guide sépare clairement le squelette applicatif actuel de l'architecture cible.
+Ce dossier contient l'API Laravel de Relais Diaspora. Il met en œuvre les comptes et la validation des intervenants, les demandes et offres, les missions, les fichiers, le chat et sa modération, les paiements et litiges, l'administration ainsi que les jetons d'appel LiveKit.
 
-> [!IMPORTANT]
-> L'application est encore proche du squelette Laravel. Les routes API actuelles se limitent à `GET /api/user` protégé par `auth:sanctum`; les contrôleurs métier, les modules de demandes/offres/missions/paiements et le modèle métier à 19 tables ne sont pas encore implémentés ici. Le contrat [../docs/openapi.yaml](../docs/openapi.yaml) et les documents de conception décrivent la cible, pas l'état des routes disponibles.
+> [!NOTE]
+> Le contrat [../docs/openapi.yaml](../docs/openapi.yaml) et la collection [../docs/relais-diaspora.postman_collection.json](../docs/relais-diaspora.postman_collection.json) décrivent les routes métier. Pour connaître les routes réellement chargées par cette copie du projet, lancez `php artisan route:list --path=api`.
 
 ## Prérequis
 
@@ -35,7 +35,7 @@ php artisan migrate
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Laravel sert normalement l'application sur `http://127.0.0.1:8000`. La route API existante de démonstration est `GET /api/user` et exige l'authentification Sanctum. La versionnée `/api/v1` décrite par OpenAPI n'est pas encore présente dans les routes Laravel actuelles.
+Laravel sert normalement l'application sur `http://127.0.0.1:8000`; ses routes API sont préfixées par `/api/v1`. `GET /api/v1/auth/me` renvoie le profil de la session ou du jeton Sanctum courant. `GET /api/user` est la route d'exemple du squelette Laravel; ce n'est pas le contrat métier principal.
 
 N'utilisez pas la base de développement pour les tests. La configuration PHPUnit cible PostgreSQL `relais_test`; la CI crée une base de test dédiée.
 
@@ -50,13 +50,36 @@ php artisan route:list --path=api
 
 Consultez toujours la liste des routes et leur code avant de bâtir un client sur une opération attendue dans OpenAPI. Le contrat peut évoluer avant son implémentation effective.
 
+## API actuelle et contrat OpenAPI
+
+Laravel ajoute le préfixe `/api/v1` aux routes déclarées dans `routes/api.php`. Les parcours API sont documentés dans [OpenAPI](../docs/openapi.yaml) et dans la collection [Postman](../docs/relais-diaspora.postman_collection.json). Les principaux domaines couverts sont :
+
+| Domaine | Exemples d'opérations disponibles |
+|---|---|
+| Authentification et intervenants | inscription, connexion/OTP, déconnexion, profil, dépôt et modération des justificatifs |
+| Fichiers | téléversement privé et téléchargement avec contrôle d'accès |
+| Demandes et offres | publication, consultation, modification, annulation et sélection d'une offre |
+| Missions | étapes, livraison, avis, messagerie et jeton d'appel |
+| Paiements et litiges | paiement, OTP, confirmation, reçu, webhook et résolution de litige |
+| Modération et administration | alertes, décisions, gestion des comptes, paramètres et journal d'audit |
+| Temps réel | autorisation d'abonnement aux canaux Reverb |
+
+Le contrat et le backend sont alignés sur les principaux parcours implémentés. Ils peuvent néanmoins évoluer séparément : si une réponse, une validation ou une route change, mettez à jour OpenAPI et la collection Postman dans le même changement, puis vérifiez-les avec `php artisan route:list --path=api` et les tests concernés. Les réponses métier utilisent les champs documentés comme `pseudonyme`, `role` et `statut`; les contrôles d'accès sont appliqués côté Laravel par Sanctum, les middlewares de rôle et les policies.
+
 ## Structure actuelle
 
 ```text
 backend/
 ├── app/
-│   ├── Http/Controllers/    # Contrôleur de base seulement à ce stade
-│   ├── Models/              # Modèle User du squelette Laravel
+│   ├── Application/         # Cas d'utilisation et services métier par module
+│   ├── Broadcasting/        # Autorisation des canaux Reverb
+│   ├── Console/             # Commandes Artisan, dont la simulation PSP
+│   ├── Domain/              # Types et règles métier par module
+│   ├── Events/              # Événements diffusés en temps réel
+│   ├── Http/                # Contrôleurs API, requêtes, ressources et middleware
+│   ├── Jobs/                # Traitements asynchrones
+│   ├── Models/              # Modèles Eloquent
+│   ├── Policies/            # Autorisations sur les ressources
 │   └── Providers/           # Fournisseurs de services Laravel
 ├── bootstrap/               # Bootstrap et configuration du chargement
 ├── config/                  # Configuration Laravel
@@ -75,7 +98,7 @@ backend/
 └── phpunit.xml               # Suites et configuration des tests
 ```
 
-Les migrations présentes créent notamment les tables Laravel d'utilisateurs, sessions, cache, jobs et jetons personnels. Elles ne constituent pas encore le modèle métier complet défini dans les documents de conception.
+Les migrations définissent les tables de l'application et leurs contraintes. PostgreSQL conserve les données métier et Redis sert notamment aux OTP, verrous d'idempotence, limites de débit et files temporaires.
 
 ## Scripts Composer
 
@@ -99,13 +122,13 @@ Les tests sont définis sous `tests/Unit` et `tests/Feature` avec Pest/PHPUnit. 
 composer test
 ```
 
-La suite actuelle est minimale et contient les tests d'exemple Laravel; elle ne couvre pas encore les parcours métier prévus. `composer check` exécute la vérification de style, l'analyse statique et les tests, comme le pipeline CI.
+La suite couvre les principaux parcours métier : authentification, fichiers et vérification, demandes et offres, missions, détection et modération, paiements et litiges, administration et appels. `composer check` exécute le lint, l'analyse statique et Pest; le pipeline CI ajoute la validation Composer, les contrôles du frontend, Gitleaks, la construction des images et Trivy.
 
 ## Architecture cible et règles de travail
 
 Les ADR du dossier [../docs/adr/](../docs/adr/) visent un monolithe modulaire API-first, avec Laravel, PostgreSQL, Redis et Sanctum. Le contrat API versionné est dans [../docs/openapi.yaml](../docs/openapi.yaml). Les modèles relationnels et les scénarios sont documentés dans [../docs/](../docs/).
 
-Pour les avis, le contrat cible prévoit `POST /api/v1/missions/{id}/reviews` pour en déposer un sur l'intervenant lié à la mission, puis `GET /api/v1/intervenants/{id}/reviews` pour les consulter avec pagination et résumé des notes. L'intervenant cible est déterminé par l'offre de la mission; l'identifiant n'est pas fourni par le client dans la requête. Ces routes et la table métier `reviews` ne sont pas encore implémentées dans le backend.
+Certaines routes du contrat sont encore des fonctionnalités futures. C'est notamment le cas des avis (`POST /api/v1/missions/{id}/reviews`, `GET /api/v1/intervenants/{id}/reviews`), des paiements par jalon, et des ressources CRUD pour consulter ou modifier les paramètres et comptes administrateur. La présence d'une route dans OpenAPI ou Postman ne garantit pas à elle seule qu'elle est implémentée : vérifiez `php artisan route:list --path=api` et les tests. Les appels audio utilisent le jeton LiveKit; l'interface doit encore intégrer un client LiveKit pour rejoindre effectivement la salle.
 
 Lors de l'implémentation :
 
