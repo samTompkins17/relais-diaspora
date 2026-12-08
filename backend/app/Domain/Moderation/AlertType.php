@@ -8,4 +8,5 @@ enum AlertType: string
     case Contournement = 'contournement';
     case NumeroFragmente = 'numero_fragmente';
     case Recidive = 'recidive';
+    case CodeRemise = 'code_remise';
 }
