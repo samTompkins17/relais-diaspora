@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Application\Moderation\ContentGuard;
 use App\Application\Requests\RequestService;
 use App\Domain\Requests\RequestStatus;
 use App\Domain\Requests\RequestType;
@@ -38,8 +39,10 @@ class RequestController extends Controller
         ]);
     }
 
-    public function store(CreateRequestRequest $r, RequestService $svc): JsonResponse
+    public function store(CreateRequestRequest $r, RequestService $svc, ContentGuard $guard): JsonResponse
     {
+        $guard->assertClean($r->user(), 'description', $r->only(['title', 'description', 'location']));
+
         return response()->json(new RequestResource($svc->create($r->user(), $r->validated())), 201);
     }
 
@@ -50,9 +53,11 @@ class RequestController extends Controller
         return response()->json(new RequestResource($serviceRequest->load('items', 'milestones', 'chosenOffer')));
     }
 
-    public function update(UpdateRequestRequest $r, ServiceRequest $serviceRequest, RequestService $svc): JsonResponse
+    public function update(UpdateRequestRequest $r, ServiceRequest $serviceRequest, RequestService $svc, ContentGuard $guard): JsonResponse
     {
         Gate::authorize('manage', $serviceRequest);
+
+        $guard->assertClean($r->user(), 'description', $r->only(['title', 'description', 'location']));
 
         return response()->json(new RequestResource($svc->update($serviceRequest, $r->validated())));
     }
