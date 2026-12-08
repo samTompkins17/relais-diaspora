@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\ModerationMissionController;
 use App\Http\Controllers\Api\V1\OfferController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\RequestController;
+use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\WebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -42,6 +43,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('intervenants/verification-document',
         [IntervenantController::class, 'submitDocument'])->middleware('role:intervenant');
+
+    // Avis sur un intervenant : consultables par tout utilisateur connecté
+    Route::get('intervenants/{profile}/reviews', [ReviewController::class, 'index']);
 
     // Administration (administrateur)
     Route::prefix('admin')->middleware('role:administrateur')->group(function () {
@@ -90,6 +94,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::middleware('role:client')->group(function () {
+        Route::post('missions/{mission}/reviews', [ReviewController::class, 'store']);
         Route::post('requests', [RequestController::class, 'store']);
         Route::patch('requests/{serviceRequest}', [RequestController::class, 'update']);
         Route::post('requests/{serviceRequest}/cancel', [RequestController::class, 'cancel']);
