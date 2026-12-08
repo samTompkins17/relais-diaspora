@@ -5,6 +5,11 @@ namespace App\Application\Missions;
 use App\Domain\Files\FileType;
 use App\Domain\Identity\UserRole;
 use App\Domain\Missions\MissionStatus;
+use App\Domain\Moderation\AlertStatus;
+use App\Domain\Moderation\AlertType;
+use App\Domain\Moderation\DetectionDecision;
+use App\Models\Alert;
+use App\Models\DetectionLog;
 use App\Models\Mission;
 use App\Models\MissionStep;
 use App\Models\StoredFile;
@@ -18,6 +23,7 @@ use Illuminate\Validation\ValidationException;
 final class MissionService
 {
     private const MAX_CODE_ATTEMPTS = 3;
+
     private const CODE_TTL = 3600;   // 1 heure, comme code:{mission_id} dans le DDD
 
     /** Machine à états : transitions autorisées par déclaration d'étape. */
@@ -88,7 +94,9 @@ final class MissionService
             abort(429, 'Trop de tentatives. Le client peut régénérer le code de remise.');
         }
 
-        return DB::transaction(function () use ($intervenant, $mission, $code, $key) {
+        $wrongCode = false;
+
+        $result = DB::transaction(function () use ($intervenant, $mission, $code, $key, &$wrongCode) {
             $m = Mission::whereKey($mission->id)->lockForUpdate()->firstOrFail();
 
             if ($m->statut !== MissionStatus::EnRoute || $m->code_utilise_at !== null) {
@@ -96,11 +104,9 @@ final class MissionService
             }
 
             if (! Hash::check($code, $m->code_remise_hash)) {
-                if (Redis::incr($key) === 1) {
-                    Redis::expire($key, self::CODE_TTL);
-                }
+                $wrongCode = true;
 
-                throw ValidationException::withMessages(['delivery_code' => ['Code de remise incorrect.']]);
+                return $m;
             }
 
             $m->update(['statut' => MissionStatus::Livree, 'code_utilise_at' => now()]);
@@ -115,6 +121,14 @@ final class MissionService
 
             return $m;
         });
+
+        if ($wrongCode) {
+            $this->recordWrongCode($intervenant, $mission, $key);
+
+            throw ValidationException::withMessages(['delivery_code' => ['Code de remise incorrect.']]);
+        }
+
+        return $result;
     }
 
     /** Nouveau code en clair (une seule fois) ; l'ancien est invalidé immédiatement. */
@@ -134,6 +148,34 @@ final class MissionService
 
             return $code;
         });
+    }
+
+    /** Compte l'échec ; au 3e essai erroné, une alerte est adressée au responsable. */
+    private function recordWrongCode(User $intervenant, Mission $mission, string $key): void
+    {
+        $attempts = (int) Redis::incr($key);
+
+        if ($attempts === 1) {
+            Redis::expire($key, self::CODE_TTL);
+        }
+
+        if ($attempts === self::MAX_CODE_ATTEMPTS) {
+            DB::transaction(function () use ($intervenant, $mission) {
+                $log = DetectionLog::create([
+                    'user_id' => $intervenant->id,
+                    'source' => 'code',
+                    'regles_declenchees' => ['code_remise_3_essais', "mission:{$mission->id}"],
+                    'score' => 0,
+                    'decision' => DetectionDecision::Autorise,
+                ]);
+
+                Alert::create([
+                    'type' => AlertType::CodeRemise,
+                    'detection_log_id' => $log->id,
+                    'statut' => AlertStatus::Ouverte,
+                ]);
+            });
+        }
     }
 
     private function assertUsableProof(User $user, int $fileId): void
