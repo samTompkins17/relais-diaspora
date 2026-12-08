@@ -1,11 +1,9 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Http\Requests;
 
+use App\Rules\NoContactDetails;
 use Illuminate\Foundation\Http\FormRequest;
-// Ce fichier définit la classe RegisterRequest qui étend FormRequest pour gérer la validation des requêtes d'inscription.
 
 class RegisterRequest extends FormRequest
 {
@@ -17,10 +15,9 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // Définir les règles de validation pour l'inscription
-            'pseudonym' => ['required', 'string', 'min:2', 'max:80', 'unique:users,pseudonyme'],
+            'pseudonym' => ['required', 'string', 'min:2', 'max:80', new NoContactDetails],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:30', 'unique:users,telephone'],
+            'phone' => ['required', 'string', 'max:30'],
             'password' => ['required', 'string', 'min:8'],
             'role' => ['required', 'in:client,intervenant'],
             'consent' => ['required', 'accepted'],
