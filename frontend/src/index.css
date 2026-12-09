@@ -1,18 +1,29 @@
-@import "tailwindcss";
+@import '@fontsource-variable/inter';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-:root {
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+html, body, #root { min-height: 100%; }
+body { font-family: 'Inter Variable', Inter, system-ui, sans-serif; background: #dfe3ec; color: #2d3748; -webkit-tap-highlight-color: transparent; }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  clip-path: inset(50%);
+@layer components {
+  .shell { @apply relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-page md:shadow-2xl; }
+  .h1 { @apply text-[32px] font-extrabold leading-[1.05] tracking-[-0.02em] text-navy; }
+  .label { @apply mb-1.5 mt-4 block text-[13px] uppercase tracking-[0.04em] text-muted; }
+  .input { @apply h-12 w-full rounded-field border border-field bg-white px-3.5 text-[17px] text-ink placeholder:text-[#5f6b7d] focus:outline-none focus-visible:ring-2 focus-visible:ring-navy; }
+  textarea.input { @apply h-28 resize-none py-3; }
+  .btn { @apply flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-semibold transition active:scale-[.99] disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2; }
+  .btn-primary { @apply btn bg-brand text-white hover:bg-brand-dark disabled:bg-brand-pale; }
+  .btn-secondary { @apply btn bg-pill text-navy hover:bg-[#d5dce8]; }
+  .btn-link { @apply flex h-11 w-full items-center justify-center text-[16px] font-semibold text-brand; }
+  .card { @apply rounded-card bg-white p-4 shadow-card; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full bg-pill px-2.5 py-1 text-[12px] font-semibold leading-none text-navy; }
+  .badge-sun { @apply bg-sun-pale text-sun-ink; }
+  .badge-leaf { @apply bg-leaf-pale text-leaf; }
+  .badge-danger { @apply bg-[#fed7d7] text-danger; }
+  .row { @apply flex items-center justify-between gap-3 border-b border-line py-3 last:border-b-0; }
+  .note { @apply text-[13px] leading-snug text-muted; }
+  .focus-ring { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy; }
 }
+@media print { .no-print { display: none !important; } body { background: #fff; } .shell { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -3,7 +3,7 @@
 Relais Diaspora est un projet de plateforme web destinée à mettre en relation des clients de la diaspora avec des intervenants locaux. La cible fonctionnelle prévoit des demandes de services, des offres, le suivi des missions, une messagerie protégeant les coordonnées personnelles et un paiement simulé.
 
 > [!IMPORTANT]
-> Le dépôt ne contient pas encore l'ensemble des fonctionnalités décrites par le cahier des charges. Le frontend est une maquette interactive en mode démonstration et l'API Laravel ne contient qu'une route utilisateur de démonstration. Les parcours métier de `docs/openapi.yaml` sont un contrat cible, pas la preuve qu'ils sont déjà implémentés. Consultez les README du [frontend](frontend/README.md) et du [backend](backend/README.md) avant de commencer une fonctionnalité.
+> Le dépôt ne contient pas encore l'ensemble des fonctionnalités décrites par le cahier des charges. L'API Laravel implémente maintenant l'authentification OpenAPI; les autres opérations métier restent à développer. Le frontend raccorde aussi les demandes et offres, mais les écrans de missions, paiements, messagerie, modération et administration restent des démonstrations. Consultez les README du [frontend](frontend/README.md) et du [backend](backend/README.md).
 
 ## Sommaire
 
@@ -89,7 +89,7 @@ docker compose down
 
 ### Frontend
 
-Le frontend mobile-first reprend les écrans d'accès de la maquette : connexion, création de compte et vérification OTP. Après vérification en mode démonstration, les parcours client, intervenant, responsable et administrateur restent disponibles. Les actions restent locales : elles n'appellent pas encore les routes métier Laravel et ne réalisent aucun paiement réel.
+Le frontend mobile-first utilise l'API cible pour l'inscription, la connexion OTP, les demandes, les offres et l'acceptation d'offre. Les missions, paiements, messagerie, modération et administration restent des écrans de démonstration et ne réalisent aucun paiement réel. Les routes correspondantes ne sont pas encore présentes dans Laravel.
 
 Depuis la racine, installez les dépendances du frontend une fois, puis démarrez Vite :
 
@@ -118,13 +118,13 @@ php artisan migrate
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-L'API Laravel est alors normalement disponible sous `http://127.0.0.1:8000/api`. La route réellement présente actuellement est `GET /api/user`; voir [backend/README.md](backend/README.md) pour les prérequis, tests et limites actuelles.
+L'API Laravel est alors normalement disponible sous `http://127.0.0.1:8000/api`. Les routes d'authentification sont disponibles sous `/api/v1/auth`; `GET /api/user` reste également protégé par Sanctum. Les routes de demandes, offres et autres domaines ne sont pas encore toutes implémentées.
 
-Le serveur Vite n'a pas de proxy API défini dans sa configuration actuelle. Lorsqu'une fonctionnalité frontend appellera Laravel en développement séparé, configurez le proxy ou la politique CORS adaptée avant d'effectuer des requêtes entre les deux origines.
+En développement séparé, Vite relaie les chemins `/api/*` vers `http://127.0.0.1:8000`; démarrez Laravel à cette adresse avec `php artisan serve`. Ce proxy évite une réponse `404` du serveur frontend, mais ne remplace pas l'implémentation des routes OpenAPI dans Laravel.
 
 ## Relier l'API, le backend et le frontend
 
-Le frontend envoie ses requêtes avec le client Axios de `frontend/src/api/client.ts`. Son URL de base est `VITE_API_BASE_URL` si cette variable est définie, sinon `/api/v1`. Les fonctions d'accès aux demandes et aux offres se trouvent dans `frontend/src/api/requests.ts`. Elles appellent le contrat OpenAPI, mais leurs routes ne sont pas encore implémentées dans Laravel.
+Le frontend envoie ses requêtes avec le client Axios de `frontend/src/api/client.ts`. Son URL de base est `VITE_API_BASE_URL` si cette variable est définie, sinon `/api/v1`. Le serveur Vite relaie ce préfixe vers Laravel en développement; les fonctions d'accès aux demandes et aux offres se trouvent dans `frontend/src/api/requests.ts`. Seules les routes d'authentification sont actuellement implémentées côté Laravel.
 
 ### Avec Docker
 
@@ -146,9 +146,9 @@ Cette variable est intégrée au code livré au navigateur : elle ne doit conten
 
 1. Vérifiez le chemin, la méthode HTTP, les paramètres, le format JSON et l'authentification dans [docs/openapi.yaml](docs/openapi.yaml).
 2. Implémentez la route et son traitement dans Laravel, en respectant le préfixe `/api/v1`, puis ajoutez les validations, autorisations et tests backend nécessaires.
-3. Vérifiez la route réellement exposée avec `Set-Location backend; php artisan route:list --path=api`. Le fichier `backend/routes/api.php` contient actuellement seulement `GET /api/user` (protégé par Sanctum) : il n'existe pas encore de routes métier `/api/v1`.
-4. Appelez la route depuis le frontend avec `apiClient` ou une fonction dédiée dans `frontend/src/api/requests.ts`. Remplacez les données de démonstration de l'écran concerné et traitez explicitement les états de chargement, d'erreur, de validation et de liste vide.
-5. Si la route exige un jeton Bearer, transmettez-le avec `setApiAccessToken(token)` depuis le client API. Le parcours de connexion/OTP de démonstration ne fournit pas encore de jeton Laravel.
+3. Vérifiez la route réellement exposée avec `Set-Location backend; php artisan route:list --path=api`. `backend/routes/api.php` contient les routes d'authentification `/api/v1/auth/*` et `GET /api/user`; les autres routes métier `/api/v1` restent à ajouter.
+4. Appelez la route depuis le frontend avec `apiClient` ou une fonction dédiée dans `frontend/src/api/`. Traitez explicitement les états de chargement, d'erreur, de validation et de liste vide.
+5. Si la route exige un jeton Bearer, transmettez-le avec `setApiAccessToken(token)` depuis le client API. Le parcours d'authentification reçoit son jeton via les réponses d'inscription ou de validation OTP.
 6. Vérifiez le parcours dans le navigateur, puis lancez `npm run check` dans `frontend/` et `composer check` dans `backend/`.
 
 Le chemin déclaré dans OpenAPI décrit la cible, pas une route disponible par défaut. Tant qu'une opération n'est pas ajoutée à Laravel, un appel frontend correspondant peut échouer (par exemple avec une réponse 404) : ne le masquez pas avec des données de démonstration présentées comme provenant du serveur.

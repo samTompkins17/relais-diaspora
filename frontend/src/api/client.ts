@@ -1,16 +1,99 @@
-import axios from "axios";
+import type * as T from './types';
+import { mockRequest } from './mock';
 
-export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? "/api/v1",
-  headers: { Accept: "application/json" },
-  timeout: 15_000,
-});
+export const API_URL: string = import.meta.env.VITE_API_URL ?? '/api/v1';
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+const TOKEN_KEY = 'rd_token';
 
-export function setApiAccessToken(token: string | null): void {
-  if (token) {
-    apiClient.defaults.headers.common.Authorization = `Bearer ${token}`;
-    return;
-  }
+export const tokenStore = {
+  get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
+  set: (t: string) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* stockage indisponible */ } },
+  clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* stockage indisponible */ } },
+};
 
-  delete apiClient.defaults.headers.common.Authorization;
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public errors?: Record<string, string[]>) { super(message); }
+  /** Premier message de validation, sinon le message général. */
+  get friendly() { const e = this.errors && Object.values(this.errors)[0]; return e?.[0] ?? this.message; }
 }
+
+export interface ReqOpts { body?: unknown; query?: Record<string, string | number | undefined>; headers?: Record<string, string>; form?: FormData }
+
+export async function api<R = unknown>(method: string, path: string, opts: ReqOpts = {}): Promise<R> {
+  if (USE_MOCK) return mockRequest(method, path, opts) as Promise<R>;
+  const qs = opts.query ? '?' + new URLSearchParams(Object.entries(opts.query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) : '';
+  const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
+  const token = tokenStore.get();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let body: BodyInit | undefined;
+  if (opts.form) body = opts.form;
+  else if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.body); }
+  let res: Response;
+  try { res = await fetch(API_URL + path + qs, { method, headers, body }); }
+  catch { throw new ApiError(0, 'Réseau indisponible. Vérifiez votre connexion.'); }
+  if (res.status === 204) return undefined as R;
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && token) { tokenStore.clear(); window.dispatchEvent(new Event('rd:unauthorized')); }
+    throw new ApiError(res.status, json.message ?? 'Une erreur est survenue.', json.errors);
+  }
+  return json as R;
+}
+
+/** Récupère un fichier privé (le jeton est requis) sous forme d'URL locale. */
+export async function fetchFileUrl(id: number): Promise<string> {
+  if (USE_MOCK) return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#e2e8f0"/><text x="150" y="105" text-anchor="middle" fill="#5a6578" font-family="sans-serif" font-size="16">Pièce fictive #' + id + '</text></svg>');
+  const token = tokenStore.get();
+  const res = await fetch(`${API_URL}/files/${id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new ApiError(res.status, 'Fichier indisponible.');
+  return URL.createObjectURL(await res.blob());
+}
+
+export const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+// Fonctions typées par endpoint
+export const Api = {
+  register: (b: { pseudonym: string; email: string; phone: string; password: string; role: 'client' | 'intervenant'; consent: boolean }) => api<T.AuthResponse>('POST', '/auth/register', { body: b }),
+  login: (b: { email: string; password: string }) => api<T.OtpChallenge>('POST', '/auth/login', { body: b }),
+  verifyLoginOtp: (b: { challenge_id: string; otp_code: string }) => api<T.AuthResponse>('POST', '/auth/verify-otp', { body: b }),
+  logout: () => api<void>('POST', '/auth/logout'),
+  me: () => api<T.User>('GET', '/auth/me'),
+  submitDocument: (b: { specialty_type: T.SpecialtyType; file_id: number }) => api<T.IntervenantProfile>('POST', '/intervenants/verification-document', { body: b }),
+  intervenantReviews: (id: number) => api<{ data: T.Review[]; summary?: { average?: number; count?: number; completed_missions?: number } }>('GET', `/intervenants/${id}/reviews`),
+  uploadFile: (file: File, type: T.FileObject['type']) => { const f = new FormData(); f.append('file', file); f.append('type', type); return api<T.FileObject>('POST', '/files', { form: f }); },
+  requests: (q?: { type?: string; status?: string }) => api<T.Page<T.RequestDto>>('GET', '/requests', { query: { ...q, per_page: 50 } }),
+  request: (id: number) => api<T.RequestDto>('GET', `/requests/${id}`),
+  createRequest: (b: T.CreateRequestBody) => api<T.RequestDto>('POST', '/requests', { body: b }),
+  updateRequest: (id: number, b: Partial<T.RequestDto>) => api<T.RequestDto>('PATCH', `/requests/${id}`, { body: b }),
+  cancelRequest: (id: number) => api<T.RequestDto>('POST', `/requests/${id}/cancel`),
+  offers: (id: number) => api<{ data: T.Offer[] }>('GET', `/requests/${id}/offers`),
+  createOffer: (id: number, b: { price: number; estimated_delay_hours: number }) => api<T.Offer>('POST', `/requests/${id}/offers`, { body: b }),
+  acceptOffer: (id: number) => api<T.AcceptOfferResponse>('POST', `/offers/${id}/accept`),
+  missions: (status?: string) => api<T.Page<T.Mission>>('GET', '/missions', { query: { status, per_page: 50 } }),
+  mission: (id: number) => api<T.MissionDetail>('GET', `/missions/${id}`),
+  addStep: (id: number, b: { step: 'en_cours' | 'preuve_deposee' | 'en_route'; note?: string; file_id?: number }) => api<T.MissionStep>('POST', `/missions/${id}/steps`, { body: b }),
+  deliver: (id: number, delivery_code: string) => api<T.Mission>('POST', `/missions/${id}/deliver`, { body: { delivery_code } }),
+  regenerateCode: (id: number) => api<{ delivery_code: string }>('POST', `/missions/${id}/delivery-code/regenerate`),
+  review: (id: number, b: { rating: number; comment?: string }) => api<T.Review>('POST', `/missions/${id}/reviews`, { body: b }),
+  messages: (id: number) => api<{ data: T.Message[] }>('GET', `/missions/${id}/messages`),
+  sendMessage: (id: number, content: string) => api<T.Message>('POST', `/missions/${id}/messages`, { body: { content } }),
+  callToken: (id: number) => api<T.CallToken>('POST', `/missions/${id}/call-token`),
+  createPayment: (mission_id: number, milestone_id?: number | null, key = uuid()) => api<T.Payment>('POST', '/payments', { body: { mission_id, milestone_id: milestone_id ?? null }, headers: { 'Idempotency-Key': key } }),
+  payment: (id: number) => api<T.Payment>('GET', `/payments/${id}`),
+  verifyPaymentOtp: (id: number, otp_code: string) => api<T.Payment>('POST', `/payments/${id}/verify-otp`, { body: { otp_code } }),
+  confirmClient: (id: number) => api<T.Payment>('POST', `/payments/${id}/confirm-client`),
+  confirmIntervenant: (id: number) => api<T.Payment>('POST', `/payments/${id}/confirm-intervenant`),
+  receipt: (id: number) => api<T.PaymentReceipt>('GET', `/payments/${id}/receipt`),
+  openDispute: (paymentId: number, b: { reason: string; file_ids?: number[] }) => api<T.Dispute>('POST', `/payments/${paymentId}/disputes`, { body: b }),
+  disputes: (status?: string) => api<T.Page<T.Dispute>>('GET', '/disputes', { query: { status, per_page: 50 } }),
+  dispute: (id: number) => api<T.DisputeDetail>('GET', `/disputes/${id}`),
+  resolveDispute: (id: number, decision: 'versement' | 'remboursement') => api<T.Dispute>('POST', `/disputes/${id}/resolve`, { body: { decision } }),
+  modIntervenants: (status?: string) => api<T.Page<T.IntervenantProfile>>('GET', '/moderation/intervenants', { query: { status, per_page: 50 } }),
+  decideIntervenant: (id: number, b: { decision: 'approve' | 'reject'; reason?: string }) => api<T.IntervenantProfile>('POST', `/moderation/intervenants/${id}/decision`, { body: b }),
+  alerts: (status?: string) => api<T.Page<T.Alert>>('GET', '/moderation/alerts', { query: { status, per_page: 50 } }),
+  decideAlert: (id: number, decision: 'ignorer' | 'avertir' | 'restreindre') => api<T.Alert>('POST', `/moderation/alerts/${id}/decision`, { body: { decision } }),
+  adminUsers: (q?: { role?: string; status?: string }) => api<T.Page<T.User>>('GET', '/admin/users', { query: { ...q, per_page: 100 } }),
+  updateUser: (id: number, b: { role?: T.UserRole; status?: T.UserStatus }) => api<T.User>('PATCH', `/admin/users/${id}`, { body: b }),
+  settings: () => api<{ data: T.Setting[] }>('GET', '/admin/settings'),
+  updateSetting: (b: T.Setting) => api<T.Setting>('PATCH', '/admin/settings', { body: b }),
+};

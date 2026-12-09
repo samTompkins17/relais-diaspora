@@ -1,124 +1,84 @@
-import { useEffect, useState } from "react";
-import type { AppScreen, Role } from "./app-model";
-import { homeScreen } from "./app-model";
-import { AppFrame } from "./components/ui";
-import { CommonScreens } from "./pages/CommonScreens";
-import { AdminScreens } from "./pages/AdminScreens";
-import { AuthScreen } from "./pages/AuthScreen";
-import { ClientScreens } from "./pages/ClientScreens";
-import { ModeratorScreens } from "./pages/ModeratorScreens";
-import { ProviderScreens } from "./pages/ProviderScreens";
-import "./App.css";
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { useAuth, homePath } from '@/lib/auth';
+import type { UserRole } from '@/api/types';
+import { Loading } from '@/ui';
+import { LoginPage, OtpPage, RegisterPage } from '@/pages/auth';
+import { HomePage, OfferProfilePage, OffersPage, RecapPage, RequestFormPage, RequestsPage } from '@/pages/client';
+import { DeliveryCodePage, MissionPage, OpenDisputePage, PaymentFailedPage, PaymentPage, ReceiptPage, ReceptionPage, ReviewPage } from '@/pages/mission';
+import { CallPage, ChatPage, ChatPrivacyPage, MessagesPage } from '@/pages/chat';
+import { InfoPage, NotificationsPage, OfflinePage, ProfilePage } from '@/pages/misc';
+import { AccountStatusPage, BecomeIntervenantPage, DeliverCodePage, IntervenantMissionPage, IntervenantRequestsPage, MakeOfferPage, MyOffersPage } from '@/pages/intervenant';
+import { AdminHomePage, AdminRolePage, AdminSettingsPage, AdminUsersPage, AlertDetailPage, AlertsPage, DisputeDetailPage, DisputesPage, ModIntervenantsPage, ModValidationPage, StaffHomePage } from '@/pages/staff';
 
-const screensWithNavigation: Record<Role, AppScreen[]> = {
-  client: [
-    "clientHome", "clientRequests", "clientMessages", "clientProfile",
-    "offersList", "clientMission", "receipt", "notifications", "privacy", "offline",
-  ],
-  provider: [
-    "providerHome", "availableRequests", "providerMessages", "providerProfile",
-    "requestDetail", "providerOffers", "providerMission", "providerHistory",
-    "notifications", "privacy", "offline",
-  ],
-  moderator: [
-    "moderatorHome", "providers", "alerts", "disputes",
-  ],
-  admin: [
-    "adminHome", "adminUsers", "adminRoles", "adminSettings",
-  ],
-};
-
-function App() {
-  const [role, setRole] = useState<Role>("client");
-  const [screen, setScreen] = useState<AppScreen>("auth");
-  const [toast, setToast] = useState("");
-  const [paymentInitiated, setPaymentInitiated] = useState(false);
-  const [clientDelivered, setClientDelivered] = useState(false);
-  const [providerConfirmed, setProviderConfirmed] = useState(false);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), 3200);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
-
-  const notify = (message: string) => setToast(message);
-  const navigate = (nextScreen: AppScreen) => setScreen(nextScreen);
-  const paymentClosed = paymentInitiated && clientDelivered && providerConfirmed;
-
-  function confirmProviderPayout() {
-    if (!paymentInitiated || !clientDelivered) {
-      notify("Le paiement reste séquestré jusqu’à la confirmation de la remise par le client.");
-      return;
-    }
-    if (providerConfirmed) {
-      notify("La confirmation de versement a déjà été enregistrée.");
-      return;
-    }
-    setProviderConfirmed(true);
-    notify("Confirmation enregistrée dans la démonstration.");
-  }
-
-  function renderScreens() {
-    if (role === "client") {
-      return <ClientScreens
-        screen={screen}
-        navigate={navigate}
-        notify={notify}
-        paymentInitiated={paymentInitiated}
-        clientDelivered={clientDelivered}
-        paymentClosed={paymentClosed}
-        startPayment={() => {
-          setPaymentInitiated(true);
-          notify("Paiement simulé : aucun argent réel n’a été transféré.");
-        }}
-        confirmDelivery={() => {
-          if (!paymentInitiated) {
-            notify("Le paiement doit être placé en séquestre avant la confirmation.");
-            return;
-          }
-          setClientDelivered(true);
-          notify("Remise confirmée. Le versement attend la confirmation de l’intervenant.");
-        }}
-      />;
-    }
-    if (role === "provider") {
-      return <ProviderScreens
-        screen={screen}
-        navigate={navigate}
-        notify={notify}
-        clientDelivered={clientDelivered}
-        paymentClosed={paymentClosed}
-        confirmProviderPayout={confirmProviderPayout}
-      />;
-    }
-    if (role === "moderator") {
-      return <ModeratorScreens screen={screen} navigate={navigate} notify={notify} />;
-    }
-    return <AdminScreens screen={screen} navigate={navigate} notify={notify} />;
-  }
-
-  if (screen === "auth") {
-    return <div className="app-shell"><AuthScreen
-      role={role}
-      onRoleChange={setRole}
-      onLogin={() => {
-        setScreen(homeScreen[role]);
-        notify("Connexion de démonstration uniquement.");
-      }}
-    />{toast && <div className="toast-message" role="status">{toast}</div>}</div>;
-  }
-
-  return <div className={`app-shell role-${role}`}>
-    <AppFrame role={role} screen={screen} navigate={navigate} showNavigation={screensWithNavigation[role].includes(screen)}>
-      <>
-        <CommonScreens screen={screen} role={role} navigate={navigate} notify={notify} />
-        {renderScreens()}
-      </>
-    </AppFrame>
-    <button className="demo-role-switch" type="button" onClick={() => setScreen("auth")}>Changer d’espace de démonstration</button>
-    {toast && <div className="toast-message" role="status">{toast}</div>}
-  </div>;
+function Guard({ roles, children }: { roles?: UserRole[]; children: ReactNode }) {
+  const { user, loading } = useAuth(); const loc = useLocation();
+  if (loading) return <Loading />;
+  if (!user) return <Navigate to="/connexion" replace state={{ from: loc.pathname }} />;
+  if (roles && !roles.includes(user.role)) return <Navigate to={homePath(user)} replace />;
+  // Un intervenant non validé n'accède qu'à son espace de validation
+  if (user.role === 'intervenant' && user.status !== 'actif' && !/^\/(i\/(compte|inscription)|profil|notifications|hors-connexion)/.test(loc.pathname)) return <Navigate to="/i/compte" replace />;
+  return <>{children}</>;
 }
+const C: UserRole[] = ['client']; const I: UserRole[] = ['intervenant']; const CI: UserRole[] = ['client', 'intervenant']; const R: UserRole[] = ['responsable', 'administrateur']; const A: UserRole[] = ['administrateur'];
+const g = (roles: UserRole[] | undefined, el: ReactNode) => <Guard roles={roles}>{el}</Guard>;
 
-export default App;
+export default function App() {
+  const { user, loading } = useAuth();
+  return (
+    <Routes>
+      <Route path="/" element={loading ? <Loading /> : <Navigate to={user ? homePath(user) : '/connexion'} replace />} />
+      <Route path="/connexion" element={<LoginPage />} />
+      <Route path="/inscription" element={<RegisterPage />} />
+      <Route path="/otp" element={<OtpPage />} />
+      <Route path="/hors-connexion" element={<OfflinePage />} />
+
+      <Route path="/accueil" element={g(C, <HomePage />)} />
+      <Route path="/demandes" element={g(C, <RequestsPage />)} />
+      <Route path="/demandes/nouvelle/:type" element={g(C, <RequestFormPage />)} />
+      <Route path="/demandes/recapitulatif" element={g(C, <RecapPage />)} />
+      <Route path="/demandes/:id/offres" element={g(C, <OffersPage />)} />
+      <Route path="/demandes/:id/offres/:offerId" element={g(C, <OfferProfilePage />)} />
+      <Route path="/missions/:id" element={g(C, <MissionPage />)} />
+      <Route path="/missions/:id/code" element={g(C, <DeliveryCodePage />)} />
+      <Route path="/missions/:id/paiement" element={g(C, <PaymentPage />)} />
+      <Route path="/missions/:id/paiement/echec" element={g(C, <PaymentFailedPage />)} />
+      <Route path="/missions/:id/reception" element={g(C, <ReceptionPage />)} />
+      <Route path="/missions/:id/litige" element={g(C, <OpenDisputePage />)} />
+      <Route path="/missions/:id/recu" element={g(C, <ReceiptPage />)} />
+      <Route path="/missions/:id/avis" element={g(C, <ReviewPage />)} />
+
+      <Route path="/messages" element={g(CI, <MessagesPage />)} />
+      <Route path="/missions/:id/chat" element={g(CI, <ChatPage />)} />
+      <Route path="/missions/:id/confidentialite" element={g(CI, <ChatPrivacyPage />)} />
+      <Route path="/missions/:id/appel" element={g(CI, <CallPage />)} />
+
+      <Route path="/i/inscription" element={g(I, <BecomeIntervenantPage />)} />
+      <Route path="/i/compte" element={g(I, <AccountStatusPage />)} />
+      <Route path="/i/demandes" element={g(I, <IntervenantRequestsPage />)} />
+      <Route path="/i/demandes/:id" element={g(I, <MakeOfferPage />)} />
+      <Route path="/i/offres" element={g(I, <MyOffersPage />)} />
+      <Route path="/i/missions/:id" element={g(I, <IntervenantMissionPage />)} />
+      <Route path="/i/missions/:id/code" element={g(I, <DeliverCodePage />)} />
+      <Route path="/i/missions/:id/litige" element={g(I, <OpenDisputePage who="intervenant" />)} />
+
+      <Route path="/r/accueil" element={g(R, <StaffHomePage />)} />
+      <Route path="/r/intervenants" element={g(R, <ModIntervenantsPage />)} />
+      <Route path="/r/intervenants/:id" element={g(R, <ModValidationPage />)} />
+      <Route path="/r/alertes" element={g(R, <AlertsPage />)} />
+      <Route path="/r/alertes/:id" element={g(R, <AlertDetailPage />)} />
+      <Route path="/r/litiges" element={g(R, <DisputesPage />)} />
+      <Route path="/r/litiges/:id" element={g(R, <DisputeDetailPage />)} />
+
+      <Route path="/a/accueil" element={g(A, <AdminHomePage />)} />
+      <Route path="/a/utilisateurs" element={g(A, <AdminUsersPage />)} />
+      <Route path="/a/utilisateurs/:id" element={g(A, <AdminRolePage />)} />
+      <Route path="/a/parametres" element={g(A, <AdminSettingsPage />)} />
+
+      <Route path="/profil" element={g(undefined, <ProfilePage />)} />
+      <Route path="/profil/:section" element={g(undefined, <InfoPage />)} />
+      <Route path="/notifications" element={g(undefined, <NotificationsPage />)} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
