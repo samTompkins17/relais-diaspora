@@ -70,9 +70,9 @@ export function OfflineBanner() {
 }
 
 interface ScreenProps {
-  title?: ReactNode; back?: boolean | string; bell?: boolean; nav?: boolean; footer?: ReactNode; children?: ReactNode; className?: string; center?: boolean;
+  title?: ReactNode; back?: boolean | string; bell?: boolean; headerAction?: ReactNode; nav?: boolean; footer?: ReactNode; children?: ReactNode; className?: string; center?: boolean;
 }
-export function Screen({ title, back = true, bell = true, nav = false, footer, children, className = '', center }: ScreenProps) {
+export function Screen({ title, back = true, bell = true, headerAction, nav = false, footer, children, className = '', center }: ScreenProps) {
   const go = useNavigate();
   return (
     <div className="shell">
@@ -83,9 +83,9 @@ export function Screen({ title, back = true, bell = true, nav = false, footer, c
             <ChevronLeft size={24} aria-hidden /> Retour
           </button>
         ) : <span />}
-        {bell && (
+        {headerAction ?? (bell && (
           <Link to="/notifications" aria-label="Notifications" className="focus-ring -mr-2 flex size-11 items-center justify-center rounded-full text-navy"><Bell size={24} strokeWidth={1.8} /></Link>
-        )}
+        ))}
       </header>
       <main className={`flex-1 px-5 ${center ? 'text-center' : ''} ${className}`}>
         {title && <h1 className="h1 mb-4 px-1">{title}</h1>}

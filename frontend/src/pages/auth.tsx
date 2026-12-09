@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link, Navigate } from 'react-router-dom';
 import { Lock, ShieldCheck } from 'lucide-react';
-import { Api, ApiError } from '@/api/client';
+import { Api, ApiError, USE_MOCK } from '@/api/client';
 import { useAuth, homePath } from '@/lib/auth';
 import { isEmail, mmss } from '@/lib/format';
-import { Button, ErrorNote, Field, LogoMark, OtpBoxes, Screen, Segmented, FooterStack } from '@/ui';
+import { Button, ErrorNote, Field, OtpBoxes, Screen, Segmented, FooterStack } from '@/ui';
 
 // Identifiants conservés en mémoire uniquement (jamais persistés) pour « Renvoyer le code ».
 let pendingCreds: { email: string; password: string } | null = null;
+const DEMO_PASSWORD = 'demo1234';
+const DEMO_ACCOUNTS = [
+  { label: 'Client', email: 'ama@exemple.com' },
+  { label: 'Intervenant', email: 'koffi@exemple.com' },
+  { label: 'Responsable', email: 'responsable@exemple.com' },
+  { label: 'Administrateur', email: 'admin@exemple.com' },
+] as const;
 
 /* ---------- 1 · Connexion ---------- */
 export function LoginPage() {
@@ -27,24 +34,44 @@ export function LoginPage() {
     } catch (e) { setErr(e instanceof ApiError ? e.friendly : 'Connexion impossible.'); } finally { setBusy(false); }
   };
   return (
-    <div className="shell bg-[#0b1d3a]" style={{ backgroundImage: 'radial-gradient(120% 70% at 50% 0%, #17335f 0%, #0b1d3a 60%, #071428 100%)' }}>
-      <div className="flex flex-1 flex-col items-center px-14 pt-16 text-center text-panel">
-        <LogoMark />
-        <h1 className="mt-5 text-[30px] font-bold tracking-tight">Relais Diaspora</h1>
-        <p className="mt-3 text-[16px] leading-6">Confiez vos courses et démarches au pays à un intervenant de confiance.</p>
-        <div className="mt-4 flex gap-2 text-[12px]">
-          <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5"><Lock size={14} aria-hidden />Paiement séquestré</span>
-          <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5"><ShieldCheck size={14} aria-hidden />Profils validés</span>
+    <div className="shell overflow-hidden bg-[#07182e]">
+      <section
+        aria-label="Relais Diaspora"
+        className="h-[56vh] min-h-[300px] max-h-[480px] flex-none bg-[#07182e] bg-cover bg-center"
+        style={{ backgroundImage: 'linear-gradient(to bottom, transparent 70%, #07182e 100%), url(/login-hero.webp)', backgroundSize: '100% 100%, cover', backgroundPosition: 'center, center 50%' }}
+      >
+        <h1 className="sr-only">Relais Diaspora</h1>
+        <p className="sr-only">Confiez vos courses et démarches au pays à un intervenant de confiance.</p>
+      </section>
+      <section className="relative z-10 -mt-6 flex flex-1 flex-col rounded-t-[28px] bg-panel px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
+        <div className="mb-3 flex justify-center gap-2 text-[11px]">
+          <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-navy shadow-sm"><Lock size={14} aria-hidden />Paiement séquestré</span>
+          <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-navy shadow-sm"><ShieldCheck size={14} aria-hidden />Profils validés</span>
         </div>
-      </div>
-      <form onSubmit={submit} noValidate className="rounded-t-[28px] bg-panel px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-7">
         <Segmented value="connexion" onChange={() => nav('/inscription')} options={[{ value: 'connexion', label: 'Connexion' }, { value: 'inscription', label: 'Créer un compte' }]} />
+        <form onSubmit={submit} noValidate>
         <Field label="E-mail" type="email" autoComplete="email" placeholder="vous@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Mot de passe" type="password" autoComplete="current-password" placeholder="Votre mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
         <ErrorNote>{err}</ErrorNote>
-        <Button type="submit" loading={busy} className="mt-6">Se connecter</Button>
+        <Button type="submit" loading={busy} className="mt-5">Se connecter</Button>
+        </form>
         <p className="mt-4 text-center text-[13px] text-muted">Pas de compte ? <Link to="/inscription" className="font-semibold text-navy underline">Créer un compte</Link></p>
-      </form>
+        {USE_MOCK && (
+          <details open className="mt-4 rounded-card border border-line bg-white px-3.5 py-3 text-[13px] text-navy">
+            <summary className="cursor-pointer font-semibold">Comptes de démonstration</summary>
+            <p className="mt-2 text-[12px] leading-snug text-muted">
+              Mot de passe : {DEMO_PASSWORD} · Aucun SMS réel, le code s’affiche à l’écran.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {DEMO_ACCOUNTS.map(({ label, email: demoEmail }) => (
+                <button key={label} type="button" className="focus-ring h-10 rounded-full bg-pill px-2 text-[12px] font-semibold text-navy hover:bg-[#d5dce8]" onClick={() => { setEmail(demoEmail); setPassword(DEMO_PASSWORD); setErr(''); }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
+      </section>
     </div>
   );
 }
@@ -145,7 +172,10 @@ export function OtpPage() {
     <Screen back="/connexion" bell={false} footer={
       <Button onClick={verify} loading={busy} disabled={!expired && (code.length < 6 || locked)} variant="primary">{expired ? 'Renvoyer le code' : 'Vérifier le code'}</Button>}>
       <h1 className="h1 px-1">{mode === 'inscription' ? 'Confirmez votre inscription' : 'Confirmez votre connexion'}</h1>
-      <p className="mt-2 px-1 text-[16px] leading-snug text-muted">Saisissez le code à 6 chiffres.{demo && <><br />Démo : aucun SMS réel. Votre code : {demo}</>}</p>
+      <p className="mt-2 px-1 text-[16px] leading-snug text-muted">
+        Saisissez le code à 6 chiffres.
+        {demo && <><br />Démo : aucun SMS réel n’est envoyé.<br />Votre code : <strong className="font-bold tracking-wider text-navy">{demo}</strong></>}
+      </p>
       <div className="mt-6"><OtpBoxes value={code} onChange={(v) => { setCode(v); if (msg?.kind === 'bad') setMsg(null); }} invalid={msg?.kind === 'bad' || locked} /></div>
       {msg && msg.kind !== 'error' ? (
         <div role="alert" className="mt-4 rounded-card bg-[#fff5f5] px-4 py-3 text-[15px] font-medium text-danger">{msg.text}

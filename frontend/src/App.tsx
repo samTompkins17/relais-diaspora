@@ -49,6 +49,7 @@ export default function App() {
       <Route path="/missions/:id/avis" element={g(C, <ReviewPage />)} />
 
       <Route path="/messages" element={g(CI, <MessagesPage />)} />
+      <Route path="/messages/confidentialite" element={g(CI, <ChatPrivacyPage />)} />
       <Route path="/missions/:id/chat" element={g(CI, <ChatPage />)} />
       <Route path="/missions/:id/confidentialite" element={g(CI, <ChatPrivacyPage />)} />
       <Route path="/missions/:id/appel" element={g(CI, <CallPage />)} />

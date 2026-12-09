@@ -7,7 +7,7 @@ import type { CreateRequestBody, RequestDto, RequestType } from '@/api/types';
 import { useAuth } from '@/lib/auth';
 import { useDraft } from '@/lib/draft';
 import { fcfa, num, parseAmount, requestStatusLabel, typeLabel } from '@/lib/format';
-import { Area, Avatar, Badge, Button, Empty, ErrorNote, Field, FooterStack, Loading, Pills, Screen, Stepper, Tile, Wordmark, Bell, typeIcon, typeTone } from '@/ui';
+import { Area, Avatar, Badge, Button, Empty, ErrorNote, Field, FooterStack, Loading, Pills, Screen, Stepper, Tile, LogoMark, Bell, typeIcon, typeTone } from '@/ui';
 
 const TYPES: { type: RequestType; sub: string }[] = [
   { type: 'course', sub: 'Marché, pharmacie, colis' }, { type: 'service', sub: 'Démarche, rendez-vous' },
@@ -18,29 +18,41 @@ const TITLES: Record<RequestType, string> = { course: 'Nouvelle course', service
 /* ---------- 2 · Accueil client ---------- */
 export function HomePage() {
   const { user } = useAuth();
-  const { data, isLoading } = useQuery({ queryKey: ['requests', 'all'], queryFn: () => Api.requests() });
+  const { data, isLoading, error } = useQuery({ queryKey: ['requests', 'all'], queryFn: () => Api.requests() });
   const list = (data?.data ?? []).filter((r) => r.status === 'publiee' || r.status === 'attribuee').slice(0, 4);
   return (
     <Screen back={false} bell={false} nav className="pb-24">
       <div className="flex items-center justify-between pt-1">
-        <Wordmark />
+        <div className="flex items-center gap-2">
+          <LogoMark className="size-9 rounded-lg bg-navy p-1.5" />
+          <span className="text-[18px] font-extrabold tracking-tight text-navy">Relais Diaspora</span>
+        </div>
         <Link to="/notifications" aria-label="Notifications" className="focus-ring flex size-11 items-center justify-center rounded-full text-navy"><Bell size={26} strokeWidth={1.8} /></Link>
       </div>
       <p className="mt-6 px-1 text-[16px] text-muted">Bonjour</p>
       <h1 className="h1 px-1">{user?.pseudonym}</h1>
-      <h2 className="mb-3 mt-5 px-1 text-[22px] font-bold text-navy">Que faut-il faire au pays ?</h2>
-      <div className="grid grid-cols-2 gap-3.5">
+      <h2 className="mb-3 mt-6 px-1 text-[19px] font-bold text-navy">Que faut-il faire au pays ?</h2>
+      <div className="grid grid-cols-2 gap-3">
         {TYPES.map(({ type, sub }) => (
-          <Link key={type} to={`/demandes/nouvelle/${type}`} className="card focus-ring flex flex-col gap-2.5 !p-4">
-            <Tile icon={typeIcon[type]} tone={typeTone[type]} />
-            <span className="text-[19px] font-bold text-navy">{typeLabel[type]}</span>
-            <span className="text-[14px] leading-snug text-muted">{sub}</span>
+          <Link key={type} to={`/demandes/nouvelle/${type}`} className="card focus-ring flex min-h-[130px] flex-col items-start gap-2 !p-4">
+            <Tile icon={typeIcon[type]} tone={typeTone[type]} size={38} />
+            <span className="text-[16px] font-bold text-navy">{typeLabel[type]}</span>
+            <span className="text-[12px] leading-snug text-muted">{sub}</span>
           </Link>
         ))}
       </div>
-      <h2 className="mb-3 mt-6 px-1 text-[19px] font-bold text-ink">Mes demandes</h2>
-      {isLoading ? <Loading /> : list.length === 0 ? <Empty>Aucune demande pour l’instant. Choisissez un type ci-dessus.</Empty> : (
+      <div className="mb-3 mt-6 flex items-center justify-between px-1">
+        <h2 className="text-[18px] font-bold text-navy">Mes demandes</h2>
+        <Link to="/demandes" className="focus-ring rounded px-1 py-1 text-[14px] font-semibold text-brand">Tout voir</Link>
+      </div>
+      {isLoading ? <Loading /> : error ? <ErrorNote>{(error as Error).message}</ErrorNote> : list.length === 0 ? <Empty>Aucune demande pour l’instant. Choisissez un type ci-dessus.</Empty> : (
         <div className="flex flex-col gap-3">{list.map((r) => <RequestCard key={r.id} r={r} progress />)}</div>
+      )}
+      {list.some((r) => r.status === 'attribuee') && (
+        <p className="mt-3 flex items-center gap-2 px-1 text-[12px] text-muted">
+          <span className="badge badge-leaf">Séquestre</span>
+          <span className="min-w-0">Les fonds ne sont versés qu’après votre confirmation.</span>
+        </p>
       )}
       <Link to="/demandes/nouvelle/course" aria-label="Nouvelle demande" className="focus-ring fixed bottom-24 right-[max(1.25rem,calc(50%-195px))] z-10 flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-lg"><Plus size={28} /></Link>
     </Screen>
@@ -48,26 +60,32 @@ export function HomePage() {
 }
 
 function useOfferCount(r: RequestDto) {
-  return useQuery({ queryKey: ['offers', r.id], queryFn: () => Api.offers(r.id), enabled: r.status === 'publiee', select: (d) => d.data.length });
+  return useQuery({ queryKey: ['offers', r.id], queryFn: () => Api.offers(r.id), enabled: r.status === 'publiee' || r.status === 'attribuee', select: (d) => d.data.length });
 }
 export function RequestCard({ r, progress }: { r: RequestDto; progress?: boolean }) {
   const { data: count } = useOfferCount(r);
   const missions = useQuery({ queryKey: ['missions'], queryFn: () => Api.missions(), enabled: r.status === 'attribuee' || r.status === 'terminee' });
   const mission = missions.data?.data.find((m) => m.request_id === r.id);
   const to = r.status === 'publiee' ? `/demandes/${r.id}/offres` : mission ? `/missions/${mission.id}` : `/demandes/${r.id}/offres`;
-  const steps = r.status === 'publiee' ? (count ? 2 : 1) : r.status === 'attribuee' ? 4 : 5;
-  const badge = r.status === 'publiee' && count ? { t: `${count} offre${count > 1 ? 's' : ''}`, tone: 'default' as const } : { t: requestStatusLabel[r.status], tone: r.status === 'attribuee' ? ('sun' as const) : ('default' as const) };
-  const sub = r.status === 'publiee' ? (count ? `${count} offres reçues` : 'publiée') : r.status === 'attribuee' ? 'fonds séquestrés' : requestStatusLabel[r.status].toLowerCase();
+  const steps = r.status === 'publiee' ? (count ? 2 : 1) : r.status === 'attribuee' ? mission?.status === 'en_cours' ? 3 : 2 : 5;
+  const badge = r.status === 'publiee' && count
+    ? { t: `${count} offre${count > 1 ? 's' : ''}`, tone: 'default' as const }
+    : r.status === 'attribuee' && mission?.status === 'en_cours'
+      ? { t: 'En cours', tone: 'sun' as const }
+      : { t: requestStatusLabel[r.status], tone: r.status === 'attribuee' ? ('sun' as const) : ('default' as const) };
+  const sub = (r.status === 'publiee' || r.status === 'attribuee') && count
+    ? `${count} offres reçues`
+    : r.status === 'publiee' ? 'publiée' : r.status === 'attribuee' ? 'fonds séquestrés' : requestStatusLabel[r.status].toLowerCase();
   return (
     <Link to={to} className="card focus-ring block">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="truncate text-[19px] font-bold leading-tight text-ink">{r.title}</p>{!progress && <p className="mt-0.5 text-[14px] text-muted">{typeLabel[r.type]} · {sub}</p>}</div>
+        <div className="min-w-0"><p className={`${progress ? 'text-[16px]' : 'text-[19px]'} truncate font-bold leading-tight text-ink`}>{r.title}</p>{!progress && <p className="mt-0.5 text-[14px] text-muted">{typeLabel[r.type]} · {sub}</p>}</div>
         <Badge tone={badge.tone}>{badge.t}</Badge>
       </div>
       {progress && (
         <>
           <div className="mt-3 flex gap-1.5" aria-hidden>{Array.from({ length: 5 }, (_, i) => <span key={i} className={`h-1 flex-1 rounded-full ${i < steps ? 'bg-navy' : 'bg-line'}`} />)}</div>
-          <p className="mt-3 text-[14px] text-muted">{typeLabel[r.type]} · {sub}</p>
+          <p className="mt-2.5 text-[12px] text-muted">{typeLabel[r.type]} · {sub}</p>
         </>
       )}
     </Link>

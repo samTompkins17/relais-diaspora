@@ -14,6 +14,12 @@ const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
 const OTP = '482915';
 const DELIVERY = '482913';
+const demoDate = (daysAgo: number, hour: number, minute: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() - daysAgo);
+  date.setHours(hour, minute, 0, 0);
+  return date.toISOString();
+};
 
 interface DbUser extends T.User { email: string; password: string; specialty?: T.SpecialtyType; profile?: T.IntervenantProfile }
 const users: DbUser[] = [
@@ -29,11 +35,68 @@ const users: DbUser[] = [
 users.filter((u) => u.role === 'intervenant').forEach((u) => {
   u.profile = { user_id: u.id, pseudonym: u.pseudonym, specialty_type: u.specialty!, document_file_id: 100 + u.id, status: u.status === 'actif' ? 'valide' : 'en_attente', rejection_reason: null };
 });
-let requests: T.RequestDto[] = [];
-let offers: T.Offer[] = [];
-let missions: (T.Mission & { steps: T.MissionStep[]; code: string; attempts: number })[] = [];
-let payments: T.Payment[] = [];
-let messages: T.Message[] = [];
+let requests: T.RequestDto[] = [
+  { id: 103, client_id: 1, type: 'course', title: 'Courses du marché', description: 'Courses au marché', status: 'attribuee', selected_offer_id: 507, location: 'Lomé', deadline: 'Demain', budget_max: 15000, items: [{ label: 'Courses du marché', quantity: 1 }], created_at: now() },
+  { id: 102, client_id: 1, type: 'service', title: 'Plomberie, cuisine', description: 'Réparer la plomberie de la cuisine', status: 'publiee', category: 'Plomberie', location: 'Lomé', created_at: now() },
+  { id: 101, client_id: 1, type: 'maison', title: 'Gardiennage d’une maison', description: 'Gardiennage et entretien', status: 'publiee', address: 'Lomé', created_at: now() },
+  { id: 104, client_id: 1, type: 'service', title: 'Plomberie, cuisine', description: 'Réparer la plomberie de la cuisine', status: 'terminee', selected_offer_id: 510, category: 'Plomberie', location: 'Lomé', created_at: demoDate(1, 10, 0) },
+];
+let offers: T.Offer[] = [
+  { id: 510, request_id: 104, intervenant_id: 5, intervenant_pseudonym: 'Afi', price: 14000, estimated_delay_hours: 24, status: 'retenue', created_at: demoDate(1, 9, 0) },
+  ...[101, 102].flatMap((request_id, requestIndex) => [2, 4, 5].map((intervenant_id, offerIndex) => ({
+    id: 501 + requestIndex * 3 + offerIndex,
+    request_id,
+    intervenant_id,
+    intervenant_pseudonym: users.find((u) => u.id === intervenant_id)!.pseudonym,
+    price: 12000 + offerIndex * 1000,
+    estimated_delay_hours: 4 + offerIndex,
+    status: 'proposee' as const,
+    created_at: now(),
+  }))),
+  ...[2, 4, 5].map((intervenant_id, offerIndex) => ({
+    id: 507 + offerIndex,
+    request_id: 103,
+    intervenant_id,
+    intervenant_pseudonym: users.find((u) => u.id === intervenant_id)!.pseudonym,
+    price: 12000 + offerIndex * 1000,
+    estimated_delay_hours: 4 + offerIndex,
+    status: (intervenant_id === 2 ? 'retenue' : 'cloturee') as T.Offer['status'],
+    created_at: now(),
+  })),
+];
+let missions: (T.Mission & { steps: T.MissionStep[]; code: string; attempts: number })[] = [
+  {
+    id: 602,
+    request_id: 104,
+    offer_id: 510,
+    status: 'confirmee',
+    steps: [
+      { id: 4, mission_id: 602, step: 'en_cours', created_by: 5, created_at: demoDate(1, 10, 0) },
+      { id: 5, mission_id: 602, step: 'livree', created_by: 5, created_at: demoDate(1, 14, 0) },
+    ],
+    code: DELIVERY,
+    attempts: 0,
+  },
+  {
+    id: 601,
+    request_id: 103,
+    offer_id: 507,
+    status: 'en_cours',
+    steps: [
+      { id: 1, mission_id: 601, step: 'en_cours', created_by: 2, created_at: now() },
+      { id: 2, mission_id: 601, step: 'preuve_deposee', created_by: 2, created_at: now() },
+      { id: 3, mission_id: 601, step: 'en_route', created_by: 2, created_at: now() },
+    ],
+    code: DELIVERY,
+    attempts: 0,
+  },
+];
+let payments: T.Payment[] = [{ id: 701, mission_id: 601, amount: 13000, currency: 'XOF', status: 'sequestre' }];
+let messages: T.Message[] = [
+  { id: 801, mission_id: 601, content: 'Je vous attends au marché.', masked: false, sender: { id: 2, pseudonym: 'Koffi' }, created_at: demoDate(0, 9, 37) },
+  { id: 802, mission_id: 601, content: 'Je suis devant le marché.', masked: false, sender: { id: 2, pseudonym: 'Koffi' }, created_at: demoDate(0, 9, 42) },
+  { id: 803, mission_id: 602, content: 'Le devis est prêt, je peux passer samedi.', masked: false, sender: { id: 5, pseudonym: 'Afi' }, created_at: demoDate(1, 14, 0) },
+];
 let disputes: T.DisputeDetail[] = [];
 let alerts: T.Alert[] = [{ id: 1, type: 'Numéro détecté', detection_log_id: 1, status: 'ouverte', source: 'Chat de mission', score: 0.86 }, { id: 2, type: 'Contact dans une description', detection_log_id: 2, status: 'ouverte', source: 'Demande', score: 0.74 }];
 let reviews: T.Review[] = [
