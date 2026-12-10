@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Bell, Building2, ChevronLeft, ClipboardList, Home, List, Loader2, MessageCircle, Settings, ShoppingCart, ShieldCheck, User, Users, WifiOff, Wrench, type LucideProps } from 'lucide-react';
+import { AlertTriangle, Bell, Building2, ChevronLeft, ClipboardList, Home, List, Loader2, MessageCircle, Settings, ShoppingCart, ShieldCheck, Tag, User, Users, WifiOff, Wrench, type LucideProps } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useOnline } from '@/lib/online';
 import { pad6 } from '@/lib/format';
@@ -33,16 +33,17 @@ const NAVS: Record<UserRole, { to: string; label: string; icon: ComponentType<Lu
     { to: '/messages', label: 'Messages', icon: MessageCircle }, { to: '/profil', label: 'Profil', icon: User },
   ],
   intervenant: [
-    { to: '/i/demandes', label: 'Demandes', icon: Home }, { to: '/i/offres', label: 'Mes offres', icon: List },
+    { to: '/i/demandes', label: 'Demandes', icon: List }, { to: '/i/offres', label: 'Mes offres', icon: Tag },
     { to: '/messages', label: 'Messages', icon: MessageCircle }, { to: '/profil', label: 'Profil', icon: User },
   ],
   responsable: [
     { to: '/r/accueil', label: 'Accueil', icon: Home }, { to: '/r/intervenants', label: 'Intervenants', icon: Users },
     { to: '/r/alertes', label: 'Alertes', icon: AlertTriangle }, { to: '/r/litiges', label: 'Litiges', icon: ClipboardList },
+    { to: '/profil', label: 'Profil', icon: User },
   ],
   administrateur: [
     { to: '/a/accueil', label: 'Accueil', icon: Home }, { to: '/a/utilisateurs', label: 'Utilisateurs', icon: Users },
-    { to: '/a/parametres', label: 'Paramètres', icon: Settings },
+    { to: '/a/parametres', label: 'Paramètres', icon: Settings }, { to: '/profil', label: 'Profil', icon: User },
   ],
 };
 export function BottomNav() {
@@ -51,7 +52,7 @@ export function BottomNav() {
   return (
     <nav aria-label="Navigation principale" className="sticky bottom-0 z-20 flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
       {NAVS[user.role].map(({ to, label, icon: I }) => (
-        <NavLink key={to} to={to} className={({ isActive }) => `focus-ring flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] ${isActive ? 'font-bold text-navy' : 'text-muted'}`}>
+        <NavLink key={to} to={to} className={({ isActive }) => `focus-ring relative flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] ${isActive ? 'font-bold text-navy after:absolute after:bottom-0 after:h-1 after:w-28 after:rounded-t-full after:bg-navy' : 'text-muted'}`}>
           <I size={22} strokeWidth={1.8} aria-hidden />{label}
         </NavLink>
       ))}
@@ -99,8 +100,8 @@ export function Screen({ title, back = true, bell = true, headerAction, nav = fa
 export const FooterStack = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-2.5">{children}</div>;
 
 /* ---------- Éléments ---------- */
-export function Button({ variant = 'primary', loading, children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'link' | 'danger'; loading?: boolean }) {
-  const cls = variant === 'primary' ? 'btn-primary' : variant === 'secondary' ? 'btn-secondary' : variant === 'danger' ? 'btn-link !text-danger' : 'btn-link';
+export function Button({ variant = 'primary', loading, children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'link' | 'danger' | 'success'; loading?: boolean }) {
+  const cls = variant === 'primary' ? 'btn-primary' : variant === 'secondary' ? 'btn-secondary' : variant === 'success' ? 'flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-leaf text-[17px] font-semibold text-white transition active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2' : variant === 'danger' ? 'btn-link !text-danger' : 'btn-link';
   return <button {...p} disabled={p.disabled || loading} className={`${cls} ${p.className ?? ''}`}>{loading && <Loader2 className="animate-spin" size={20} aria-hidden />}{children}</button>;
 }
 export function Field({ label, hint, icon, ...p }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; icon?: ReactNode }) {

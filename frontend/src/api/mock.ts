@@ -91,13 +91,28 @@ let missions: (T.Mission & { steps: T.MissionStep[]; code: string; attempts: num
     attempts: 0,
   },
 ];
-let payments: T.Payment[] = [{ id: 701, mission_id: 601, amount: 13000, currency: 'XOF', status: 'sequestre' }];
+let payments: T.Payment[] = [{ id: 701, mission_id: 601, amount: 12500, currency: 'XOF', status: 'litige' }];
 let messages: T.Message[] = [
   { id: 801, mission_id: 601, content: 'Je vous attends au marché.', masked: false, sender: { id: 2, pseudonym: 'Koffi' }, created_at: demoDate(0, 9, 37) },
   { id: 802, mission_id: 601, content: 'Je suis devant le marché.', masked: false, sender: { id: 2, pseudonym: 'Koffi' }, created_at: demoDate(0, 9, 42) },
+  { id: 804, mission_id: 601, content: 'J’ai livré les courses.', masked: false, sender: { id: 2, pseudonym: 'Koffi' }, created_at: demoDate(0, 9, 50) },
+  { id: 805, mission_id: 601, content: 'La marque demandée n’était pas disponible.', masked: false, sender: { id: 1, pseudonym: 'Samuel' }, created_at: demoDate(0, 9, 55) },
   { id: 803, mission_id: 602, content: 'Le devis est prêt, je peux passer samedi.', masked: false, sender: { id: 5, pseudonym: 'Afi' }, created_at: demoDate(1, 14, 0) },
 ];
-let disputes: T.DisputeDetail[] = [];
+let disputes: T.DisputeDetail[] = [{
+  id: 901,
+  payment_id: 701,
+  opened_by: 1,
+  reason: 'L’huile livrée n’est pas la marque demandée.',
+  status: 'ouvert',
+  payment: payments[0],
+  mission_steps: missions[1].steps,
+  files: [
+    { id: 901, type: 'recu_achat', mime: 'image/jpeg', size: 145000, created_at: now() },
+    { id: 902, type: 'preuve_etape', mime: 'image/jpeg', size: 238000, created_at: now() },
+  ],
+  messages: messages.filter((m) => m.mission_id === 601),
+}];
 let alerts: T.Alert[] = [{ id: 1, type: 'Numéro détecté', detection_log_id: 1, status: 'ouverte', source: 'Chat de mission', score: 0.86 }, { id: 2, type: 'Contact dans une description', detection_log_id: 2, status: 'ouverte', source: 'Demande', score: 0.74 }];
 let reviews: T.Review[] = [
   { id: 1, mission_id: 90, author_id: 1, author_pseudonym: 'Samuel', intervenant_id: 2, rating: 4, comment: 'Livraison à temps, vous pouvez le faire confiance', created_at: new Date(Date.now() - 3 * 864e5).toISOString() },

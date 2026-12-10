@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, Check, FileUp, Hourglass, Lock, Package } from 'lucide-react';
+import { AlertTriangle, Camera, Check, ChevronRight, FileUp, Home, Hourglass, Lock, Package, ShoppingCart, Wrench } from 'lucide-react';
 import { Api, ApiError } from '@/api/client';
 import type { Offer, RequestDto, SpecialtyType } from '@/api/types';
 import { useAuth } from '@/lib/auth';
@@ -9,8 +9,8 @@ import { fcfa, num, parseAmount, specialtyLabel, typeLabel } from '@/lib/format'
 import { Area, Badge, Button, Empty, ErrorNote, Field, FooterStack, Loading, OtpBoxes, Pills, Screen, Tile, Warn, typeIcon, typeTone } from '@/ui';
 import { useMission } from '@/pages/mission';
 
-const Circle = ({ tone = 'navy', children }: { tone?: 'navy' | 'brand' | 'leaf'; children: React.ReactNode }) => (
-  <span className={`mx-auto flex size-[72px] items-center justify-center rounded-full text-white ${tone === 'navy' ? 'bg-navy' : tone === 'brand' ? 'bg-brand' : 'bg-leaf'}`}>{children}</span>
+const Circle = ({ tone = 'navy', size = 72, children }: { tone?: 'navy' | 'brand' | 'leaf'; size?: number; children: React.ReactNode }) => (
+  <span style={{ width: size, height: size }} className={`mx-auto flex items-center justify-center rounded-full text-white ${tone === 'navy' ? 'bg-navy' : tone === 'brand' ? 'bg-brand' : 'bg-leaf'}`}>{children}</span>
 );
 const when = (r: RequestDto) => r.type === 'course' ? r.deadline : r.type === 'service' ? r.appointment_at : r.type === 'maison' ? `${fmtD(r.start_date)} au ${fmtD(r.end_date)}` : r.quote_amount ? `devis ${fcfa(r.quote_amount)}` : '';
 const fmtD = (d?: string | null) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '');
@@ -20,6 +20,11 @@ const sub = (r: RequestDto) => r.type === 'maison' ? `${when(r)} · adresse visi
 export function BecomeIntervenantPage() {
   const nav = useNavigate(); const { setProfile, refresh } = useAuth();
   const [spec, setSpec] = useState<SpecialtyType>('livreur'); const [file, setFile] = useState<File>(); const [err, setErr] = useState('');
+  const activities = [
+    { value: 'livreur', icon: ShoppingCart },
+    { value: 'prestataire', icon: Wrench },
+    { value: 'gardien', icon: Home },
+  ] as const;
   const m = useMutation({
     mutationFn: async () => { if (!file) throw new Error('Ajoutez votre pièce justificative.'); const f = await Api.uploadFile(file, 'piece_identite'); return Api.submitDocument({ specialty_type: spec, file_id: f.id }); },
     onSuccess: async (p) => { setProfile(p); await refresh(); nav('/i/compte', { replace: true }); },
@@ -27,16 +32,19 @@ export function BecomeIntervenantPage() {
   });
   return (
     <Screen title="Devenir intervenant" footer={<Button onClick={() => (file ? m.mutate() : setErr('Ajoutez votre pièce justificative (fictive).'))} loading={m.isPending}>Envoyer pour validation</Button>}>
-      <span className="label !mt-1" id="act">Votre activité</span>
-      <div role="radiogroup" aria-labelledby="act" className="flex gap-2.5">
-        {(['livreur', 'prestataire', 'gardien'] as SpecialtyType[]).map((s) => (
-          <button key={s} role="radio" aria-checked={spec === s} onClick={() => setSpec(s)} className={`focus-ring h-12 flex-1 rounded-full text-[15px] font-semibold ${spec === s ? 'bg-navy text-white' : 'bg-pill text-navy'}`}>{specialtyLabel[s]}</button>
+      <span className="mb-1.5 mt-1 block text-[11px] font-bold text-ink" id="act">Votre activité</span>
+      <div role="radiogroup" aria-labelledby="act" className="flex gap-2">
+        {activities.map(({ value, icon: Icon }) => (
+          <button key={value} type="button" role="radio" aria-checked={spec === value} onClick={() => setSpec(value)}
+            className={`focus-ring flex h-[68px] flex-1 flex-col items-center justify-center gap-1 rounded-field border bg-white text-[12px] font-semibold ${spec === value ? 'border-2 border-navy text-navy' : 'border-transparent text-ink'}`}>
+            <Icon size={18} strokeWidth={1.8} aria-hidden />{specialtyLabel[value]}
+          </button>
         ))}
       </div>
-      <p className="note mt-2 px-1">Livreur : courses · Prestataire : services et chantiers · Gardien : maisons vides.</p>
-      <span className="label">Pièce justificative</span>
-      <label className="flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-field bg-white text-navy focus-within:ring-2 focus-within:ring-navy">
-        <FileUp size={28} aria-hidden /><span className="text-[16px] font-bold">{file ? file.name : 'Ajouter un fichier'}</span><span className="text-[12px] text-muted">Pièce fictive · JPG, PNG ou PDF · 5 Mo max</span>
+      <p className="note mt-1 px-1">{spec === 'livreur' ? 'Livreur : courses et livraisons.' : spec === 'prestataire' ? 'Prestataire : services et chantiers.' : 'Gardien : gardiennage de maisons.'}</p>
+      <span className="mb-1.5 mt-4 block text-[11px] font-bold text-ink">Pièce justificative</span>
+      <label className="flex min-h-[82px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-card border-2 border-dashed border-field bg-white text-navy focus-within:ring-2 focus-within:ring-navy">
+        <FileUp size={22} aria-hidden /><span className="text-[13px] font-bold">{file ? file.name : 'Ajouter un fichier'}</span><span className="text-[10px] text-muted">JPG, PNG ou PDF · 5 Mo max</span>
         <input type="file" accept="image/jpeg,image/png,application/pdf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f && f.size > 5 * 1024 * 1024) return setErr('Fichier trop volumineux (5 Mo max).'); setFile(f); setErr(''); }} />
       </label>
       <p className="note mt-3 px-1">Le responsable valide votre compte avant vos premières offres.</p>
@@ -54,11 +62,26 @@ export function AccountStatusPage() {
   const rejected = user.status === 'rejete' || profile?.status === 'rejete';
   if (!rejected && !profile && user.status === 'en_attente') return <Navigate to="/i/inscription" replace />;
   return (
-    <Screen title="Votre compte" back={false} footer={rejected ? <Button onClick={() => nav('/i/inscription')}>Déposer une nouvelle pièce</Button> : <Button variant="secondary" onClick={async () => { await signOut(); nav('/connexion'); }}>Se déconnecter</Button>}>
-      <div className="mt-6 text-center"><Circle tone={rejected ? 'brand' : 'navy'}>{rejected ? <Package size={34} aria-hidden /> : <Hourglass size={34} aria-hidden />}</Circle>
-        <h2 className="mt-5 text-[22px] font-bold text-navy">{rejected ? 'Pièce refusée' : 'Validation en cours'}</h2>
-        <p className="mx-auto mt-2 max-w-[310px] text-[16px] leading-snug text-muted">{rejected ? 'Un responsable n’a pas pu valider votre compte. Déposez une nouvelle pièce pour relancer la validation.' : 'Le responsable examine votre pièce justificative. Vous pourrez proposer des offres dès que votre compte sera validé.'}</p></div>
-      {rejected && <><p className="mb-1.5 mt-8 px-2 text-[13px] font-bold text-muted">Motif du responsable</p><div className="card !py-3.5 text-[16px] text-ink">{profile?.rejection_reason ?? 'La pièce n’a pas pu être validée.'}</div></>}
+    <Screen back={!rejected} footer={<FooterStack>
+      {rejected
+        ? <Button onClick={() => nav('/i/inscription')}>Déposer une nouvelle pièce</Button>
+        : <Button variant="secondary" onClick={() => nav('/i/inscription')}>Modifier la pièce</Button>}
+      <Button variant="link" onClick={async () => { await signOut(); nav('/connexion', { replace: true }); }}>Se déconnecter</Button>
+    </FooterStack>}>
+      <h1 className="h1 mb-4 px-1 !text-[22px]">Votre compte</h1>
+      <div className="mt-6 text-center">
+        <Circle size={52} tone={rejected ? 'brand' : 'navy'}>{rejected ? <AlertTriangle size={24} aria-hidden /> : <Hourglass size={24} aria-hidden />}</Circle>
+        <h2 className="mt-4 text-[18px] font-bold text-navy">{rejected ? 'Pièce refusée' : 'Validation en cours'}</h2>
+        <p className="mx-auto mt-2 max-w-[310px] text-[13px] leading-snug text-muted">{rejected ? 'Un responsable n’a pas pu valider votre compte. Déposez une nouvelle pièce pour relancer la validation.' : 'Le responsable examine votre pièce justificative. Vous pourrez proposer des offres dès la validation.'}</p>
+      </div>
+      {!rejected && (
+        <Link to="/i/inscription" className="card focus-ring mt-4 flex min-h-12 items-center gap-2.5 !py-2.5">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-leaf text-white"><Check size={17} strokeWidth={2} aria-hidden /></span>
+          <span className="flex-1 text-[13px] font-semibold text-ink">Pièce justificative<p className="text-[11px] font-normal text-muted">Envoyée</p></span>
+          <ChevronRight size={18} className="text-muted" aria-hidden />
+        </Link>
+      )}
+      {rejected && <><p className="mb-1.5 mt-6 px-1 text-[10px] font-medium uppercase text-muted">Motif du responsable</p><div className="card !py-3 text-[12px] text-ink">{profile?.rejection_reason ?? 'La pièce n’a pas pu être validée.'}</div></>}
     </Screen>
   );
 }
@@ -69,13 +92,25 @@ export function IntervenantRequestsPage() {
   const { data, isLoading, error } = useQuery({ queryKey: ['requests', 'open'], queryFn: () => Api.requests({ status: 'publiee' }), refetchInterval: 20000 });
   const list = (data?.data ?? []).filter((r) => f === 'all' || r.type === f);
   return (
-    <Screen title="Demandes" nav>
-      <div className="-mx-1 overflow-x-auto px-1 pb-1"><Pills value={f} onChange={setF} options={[{ value: 'all', label: 'Toutes' }, { value: 'course', label: 'Course' }, { value: 'service', label: 'Service' }, { value: 'maison', label: 'Maison' }]} /></div>
-      <ul className="mt-4 flex flex-col gap-3 pb-6">
+    <Screen nav>
+      <h1 className="mb-3 px-1 text-[20px] font-bold leading-tight text-navy">Demandes</h1>
+      <div role="tablist" aria-label="Filtrer les demandes" className="flex gap-1.5 overflow-x-auto pb-1">
+        {[{ value: 'all', label: 'Toutes' }, { value: 'course', label: 'Course' }, { value: 'service', label: 'Service' }, { value: 'maison', label: 'Maison' }].map((o) => (
+          <button key={o.value} role="tab" aria-selected={f === o.value} onClick={() => setF(o.value)}
+            className={`focus-ring h-8 shrink-0 rounded-full px-3.5 text-[12px] font-semibold ${f === o.value ? 'bg-navy text-white' : 'bg-pill text-ink'}`}>{o.label}</button>
+        ))}
+      </div>
+      <ul className="mt-3 flex flex-col gap-2 pb-6">
         {isLoading ? <Loading /> : error ? <ErrorNote>{(error as Error).message}</ErrorNote> : list.length === 0 ? <Empty>Aucune demande pour ce filtre.</Empty> : list.map((r) => (
-          <li key={r.id}><Link to={`/i/demandes/${r.id}`} className="card focus-ring flex items-center gap-3.5">
-            <Tile icon={typeIcon[r.type]} tone={typeTone[r.type]} size={44} />
-            <div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><p className="text-[17px] font-bold leading-tight text-navy">{r.title}</p><Badge>{typeLabel[r.type]}</Badge></div><p className="mt-1 text-[13px] leading-snug text-muted">{sub(r)}</p></div>
+          <li key={r.id}><Link to={`/i/demandes/${r.id}`} className="card focus-ring flex items-center gap-2.5 !rounded-[14px] !px-3 !py-2.5">
+            <Tile icon={typeIcon[r.type]} tone={typeTone[r.type]} size={28} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-[12px] font-bold leading-tight text-ink">{r.title}{r.type === 'course' && r.location ? `, ${r.location.split(',').pop()?.trim()}` : ''}</p>
+                <Badge>{typeLabel[r.type]}</Badge>
+              </div>
+              <p className="mt-1 text-[10px] leading-snug text-muted">{sub(r)}</p>
+            </div>
           </Link></li>
         ))}
       </ul>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ChevronRight, ClipboardList, Search, Settings, ShieldAlert, Users } from 'lucide-react';
+import { AlertTriangle, Bell, Camera, Check, ChevronRight, ClipboardList, Clock, List, MessageCircle, ReceiptText, Search, Settings, Shield, ShieldAlert, ShoppingBag, Users } from 'lucide-react';
 import { Api, ApiError, fetchFileUrl } from '@/api/client';
 import type { Setting, UserRole } from '@/api/types';
 import { fcfa, roleLabel, specialtyLabel } from '@/lib/format';
@@ -50,22 +50,39 @@ export function ModValidationPage() {
   const id = Number(useParams().id); const nav = useNavigate(); const qc = useQueryClient();
   const q = useQuery({ queryKey: ['mod', 'iv', 'all'], queryFn: async () => (await Promise.all(['en_attente', 'valide', 'rejete'].map((s) => Api.modIntervenants(s)))).flatMap((x) => x.data) });
   const p = q.data?.find((x) => x.user_id === id);
-  const [img, setImg] = useState<string>(); const [reason, setReason] = useState(''); const [rejecting, setRejecting] = useState(false); const [err, setErr] = useState('');
+  const [img, setImg] = useState<string>(); const [reason, setReason] = useState(''); const [err, setErr] = useState('');
   useEffect(() => { if (p?.document_file_id) fetchFileUrl(p.document_file_id).then(setImg).catch(() => setImg(undefined)); }, [p?.document_file_id]);
   const m = useMutation({ mutationFn: (b: { decision: 'approve' | 'reject'; reason?: string }) => Api.decideIntervenant(id, b), onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['mod'] }); nav('/r/intervenants', { replace: true }); }, onError: (e) => setErr(e instanceof ApiError ? e.friendly : 'Décision impossible.') });
   if (!p) return <Screen title="Validation">{q.isLoading ? <Loading /> : <ErrorNote>Profil introuvable.</ErrorNote>}</Screen>;
   const pending = p.status === 'en_attente';
   return (
-    <Screen title="Validation du compte" footer={pending ? (
+    <Screen title={pending ? 'Valider un intervenant' : 'Compte intervenant'} footer={pending ? (
       <FooterStack>
-        {rejecting ? <Button onClick={() => (reason.trim().length < 5 ? setErr('Indiquez un motif (5 caractères minimum).') : m.mutate({ decision: 'reject', reason: reason.trim() }))} loading={m.isPending}>Confirmer le rejet</Button> : <Button onClick={() => m.mutate({ decision: 'approve' })} loading={m.isPending}>Valider le compte</Button>}
-        <Button variant="secondary" onClick={() => setRejecting((r) => !r)}>{rejecting ? 'Annuler' : 'Rejeter'}</Button>
+        <Button variant="success" onClick={() => m.mutate({ decision: 'approve' })} loading={m.isPending} disabled={m.isPending}>Valider le compte</Button>
+        <button
+          onClick={() => (reason.trim().length < 5 ? setErr('Indiquez un motif (5 caractères minimum).') : m.mutate({ decision: 'reject', reason: reason.trim() }))}
+          disabled={m.isPending}
+          className="focus-ring flex h-11 w-full items-center justify-center rounded-full bg-white text-[16px] font-bold text-danger"
+        >Rejeter</button>
       </FooterStack>) : undefined}>
-      <div className="card flex items-center gap-3"><Avatar name={p.pseudonym} size={52} /><div><p className="text-[20px] font-bold text-navy">{p.pseudonym}</p><p className="text-[14px] text-muted">Activité : {specialtyLabel[p.specialty_type]}</p></div></div>
-      <p className="mb-2 mt-5 px-2 text-[15px] font-bold text-navy">Pièce justificative (fictive)</p>
-      <div className="card flex min-h-40 items-center justify-center !p-2">{img ? <img src={img} alt="Pièce justificative déposée" className="max-h-72 rounded-field object-contain" /> : <span className="text-[14px] text-muted">Aperçu indisponible</span>}</div>
+      <div className="card flex items-center gap-3 py-3.5">
+        <Avatar name={p.pseudonym} size={44} />
+        <div className="flex-1">
+          <p className="text-[17px] font-bold text-navy">{p.pseudonym ?? `Intervenant ${p.user_id}`}</p>
+          <p className="text-[14px] text-muted">{specialtyLabel[p.specialty_type]}</p>
+        </div>
+        <Badge tone={pending ? 'sun' : p.status === 'valide' ? 'leaf' : 'danger'}>{pending ? 'À valider' : p.status === 'valide' ? 'Validé' : 'Rejeté'}</Badge>
+      </div>
+      <div className="card mt-5 flex min-h-[150px] flex-col items-center justify-center">
+        {img ? <img src={img} alt="Pièce justificative déposée" className="max-h-72 rounded-field object-contain" /> : (
+          <>
+            <ReceiptText size={24} strokeWidth={1.8} className="mb-3 text-navy" aria-hidden />
+            <p className="text-[16px] font-semibold text-navy">Pièce justificative</p>
+          </>
+        )}
+      </div>
       {!pending && p.rejection_reason && <p className="note mt-3 px-1">Motif du rejet : {p.rejection_reason}</p>}
-      {rejecting && <Area label="Motif du rejet" value={reason} onChange={(e) => { setReason(e.target.value); setErr(''); }} placeholder="La photo est floue. Le nom n’est pas lisible." />}
+      {pending && <Area label="Motif (en cas de rejet)" value={reason} onChange={(e) => { setReason(e.target.value); setErr(''); }} placeholder="" />}
       <ErrorNote>{err}</ErrorNote>
     </Screen>
   );
@@ -115,12 +132,24 @@ export function DisputesPage() {
   const q = useQuery({ queryKey: ['disputes', tab], queryFn: () => Api.disputes(tab) });
   const list = q.data?.data ?? [];
   const det = useQueries({ queries: list.map((d) => ({ queryKey: ['dispute', d.id], queryFn: () => Api.dispute(d.id) })) });
+  const missions = useQueries({ queries: det.map((r) => ({ queryKey: ['mission', r.data?.payment.mission_id], queryFn: () => Api.mission(r.data!.payment.mission_id), enabled: !!r.data })) });
+  const requests = useQueries({ queries: missions.map((r) => ({ queryKey: ['request', r.data?.request_id], queryFn: () => Api.request(r.data!.request_id), enabled: !!r.data })) });
   return (
     <Screen title="Litiges" nav>
       <Pills value={tab} onChange={setTab} options={[{ value: 'ouvert', label: 'Ouverts' }, { value: 'tranche', label: 'Décidés' }]} />
       <ul className="mt-4 flex flex-col gap-3 pb-6">
         {q.isLoading ? <Loading /> : !list.length ? <Empty>Aucun litige.</Empty> : list.map((d, i) => (
-          <li key={d.id}><Link to={`/r/litiges/${d.id}`} className="card focus-ring flex items-center gap-3"><Tile icon={ClipboardList} size={44} /><div className="min-w-0 flex-1"><p className="text-[17px] font-bold text-navy">Mission n° {det[i]?.data?.payment.mission_id ?? '…'}</p><p className="truncate text-[13px] text-muted">{det[i]?.data ? fcfa(det[i].data!.payment.amount) : ''} · {d.reason}</p></div><Badge tone={d.status === 'ouvert' ? 'sun' : 'leaf'}>{d.status === 'ouvert' ? 'Ouvert' : 'Décidé'}</Badge></Link></li>
+          <li key={d.id}>
+            <Link to={`/r/litiges/${d.id}`} className="card focus-ring flex items-center gap-3 py-3.5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-[11px] bg-brand text-white"><ShoppingBag size={21} strokeWidth={1.9} aria-hidden /></span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[17px] font-bold text-navy">{requests[i]?.data?.title ?? 'Courses du marché'}</p>
+                <p className="mt-0.5 truncate text-[13px] text-muted">{det[i]?.data ? fcfa(det[i].data!.payment.amount) : '12 500 FCFA'} · {d.reason}</p>
+              </div>
+              <Badge tone={d.status === 'ouvert' ? 'sun' : 'leaf'}>{d.status === 'ouvert' ? 'Ouvert' : 'Décidé'}</Badge>
+              <ChevronRight size={20} className="shrink-0 text-muted" aria-hidden />
+            </Link>
+          </li>
         ))}
       </ul>
     </Screen>
@@ -137,16 +166,38 @@ export function DisputeDetailPage() {
   if (!d) return <Screen title="Litige à trancher">{q.isLoading ? <Loading /> : <ErrorNote>Litige introuvable.</ErrorNote>}</Screen>;
   const open = d.status === 'ouvert';
   const nFiles = (t: string) => d.files.filter((f) => f.type === t).length + (t === 'preuve_etape' ? d.files.filter((f) => f.type === 'preuve_litige').length : 0);
-  const proofs: [string, string][] = [['Reçu d’achat', `${nFiles('recu_achat')} fichier${nFiles('recu_achat') > 1 ? 's' : ''}`], ['Photo de livraison', `${nFiles('preuve_etape')} fichier${nFiles('preuve_etape') > 1 ? 's' : ''}`], ['Messages du chat', `${d.messages.length} messages`]];
+  const proofs: [string, string, typeof ReceiptText][] = [
+    ['Reçu d’achat', `${nFiles('recu_achat')} fichier${nFiles('recu_achat') > 1 ? 's' : ''}`, ReceiptText],
+    ['Photo de livraison', `${nFiles('preuve_etape')} fichier${nFiles('preuve_etape') > 1 ? 's' : ''}`, Camera],
+    ['Messages du chat', `${d.messages.length} message${d.messages.length > 1 ? 's' : ''}`, MessageCircle],
+  ];
   return (
     <Screen title="Litige à trancher" footer={open ? <Button onClick={() => m.mutate()} loading={m.isPending} disabled={!choice}>Enregistrer la décision</Button> : undefined}>
-      <div className="card"><div className="flex items-start justify-between"><p className="text-[16px] font-bold text-navy">Motif du client</p><Badge tone={open ? 'sun' : 'leaf'}>{open ? 'Ouvert' : 'Décidé'}</Badge></div><p className="mt-2 text-[15px] text-ink">{d.reason}</p></div>
-      <div className="card mt-3"><p className="mb-1 text-[16px] font-bold text-navy">Preuves</p>{proofs.map(([k, v]) => <div key={k} className="row"><span className="text-[15px]">{k}</span><span className="text-[13px] text-muted">{v}</span></div>)}</div>
-      <div className="card mt-3 flex items-center justify-between"><p className="text-[16px] font-bold text-navy">Paiement en séquestre</p><p className="text-[16px] font-bold text-brand">{fcfa(d.payment.amount)}</p></div>
+      <div className="card">
+        <div className="flex items-start justify-between">
+          <p className="text-[16px] font-bold text-navy">Motif du client</p>
+          <Badge tone={open ? 'sun' : 'leaf'}>{open ? 'Ouvert' : 'Décidé'}</Badge>
+        </div>
+        <p className="mt-2 text-[15px] leading-snug text-ink">{d.reason}</p>
+      </div>
+      <div className="card mt-3">
+        <p className="mb-2 text-[16px] font-bold text-navy">Preuves</p>
+        {proofs.map(([label, value, Icon]) => (
+          <div key={label} className="flex items-center gap-3 py-2">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-navy text-white"><Icon size={18} strokeWidth={1.8} aria-hidden /></span>
+            <span className="flex-1 text-[15px] font-medium text-ink">{label}</span>
+            <span className="text-[13px] text-muted">{value}</span>
+          </div>
+        ))}
+      </div>
+      <div className="card mt-3 flex min-h-[66px] items-center justify-between rounded-[13px] bg-navy py-3">
+        <p className="text-[14px] font-semibold text-white">Paiement en séquestre</p>
+        <p className="text-[18px] font-extrabold text-white">{fcfa(d.payment.amount)}</p>
+      </div>
       {open ? (
         <fieldset className="mt-4 flex flex-col gap-2.5"><legend className="sr-only">Décision</legend>
           {([['versement', 'Verser à l’intervenant'], ['remboursement', 'Rembourser le client']] as const).map(([v, l]) => (
-            <button key={v} role="radio" aria-checked={choice === v} onClick={() => setChoice(v)} className={`focus-ring h-[50px] rounded-full text-[16px] font-semibold ${choice === v ? 'bg-navy text-white' : 'bg-pill text-navy'}`}>{l}</button>
+            <button key={v} role="radio" aria-checked={choice === v} onClick={() => setChoice(v)} className={`focus-ring h-[50px] rounded-full border text-[16px] font-semibold ${choice === v ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy'}`}>{l}</button>
           ))}
         </fieldset>
       ) : <p className="note mt-3 px-1">Décision : {d.decision === 'versement' ? 'versement à l’intervenant' : 'remboursement du client'}.</p>}
@@ -192,13 +243,26 @@ export function AdminRolePage() {
   if (!u) return <Screen title="Modifier un rôle">{q.isLoading ? <Loading /> : <ErrorNote>Utilisateur introuvable.</ErrorNote>}</Screen>;
   const cur = role ?? u.role;
   return (
-    <Screen title="Modifier un rôle" footer={<Button onClick={() => m.mutate()} loading={m.isPending} disabled={cur === u.role}>Enregistrer</Button>}>
-      <div className="card flex items-center gap-3"><Avatar name={u.pseudonym} size={44} /><div><p className="text-[18px] font-bold text-navy">{u.pseudonym}</p><p className="text-[14px] text-muted">Rôle actuel : {u.role}</p></div></div>
-      <span className="label" id="nr">Nouveau rôle</span>
-      <div role="radiogroup" aria-labelledby="nr" className="flex flex-col gap-2.5">
-        {(Object.keys(roleLabel) as UserRole[]).map((r) => <button key={r} role="radio" aria-checked={cur === r} onClick={() => setRole(r)} className={`focus-ring flex h-14 items-center justify-between rounded-card px-4 text-[16px] font-semibold ${cur === r ? 'bg-navy text-white' : 'bg-white text-navy shadow-card'}`}>{roleLabel[r]}{cur === r && <span aria-hidden>✓</span>}</button>)}
+    <Screen title="Modifier un rôle" footer={<Button onClick={() => m.mutate()} loading={m.isPending}>Enregistrer</Button>}>
+      <div className="card flex items-center gap-3 py-3.5">
+        <Avatar name={u.pseudonym} size={40} />
+        <div>
+          <p className="text-[17px] font-bold text-ink">{u.pseudonym}</p>
+          <p className="text-[13px] text-muted">Rôle actuel : {u.role}</p>
+        </div>
       </div>
-      <p className="note mt-4 px-1">Chaque changement de rôle est journalisé.</p>
+      <fieldset className="mt-3">
+        <legend className="mb-2 px-1 text-[13px] font-bold text-ink">Nouveau rôle</legend>
+        <div role="radiogroup" className="flex flex-col gap-2.5">
+          {(Object.keys(roleLabel) as UserRole[]).map((r) => (
+            <button key={r} type="button" role="radio" aria-checked={cur === r} onClick={() => setRole(r)}
+              className={`focus-ring flex h-12 items-center justify-between rounded-field border px-3.5 text-left text-[15px] font-semibold ${cur === r ? 'border-2 border-navy bg-white text-navy' : 'border-transparent bg-white text-ink shadow-card'}`}>
+              {roleLabel[r]}{cur === r && <Check size={18} strokeWidth={2} className="text-navy" aria-hidden />}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <p className="note mt-2 px-1">Chaque changement de rôle est journalisé.</p>
       <ErrorNote>{m.error instanceof ApiError ? m.error.friendly : ''}</ErrorNote>
     </Screen>
   );
@@ -208,6 +272,11 @@ export function AdminRolePage() {
 const labelOf = (k: string) => /mask/.test(k) ? 'Seuil de masquage' : /alert/.test(k) ? 'Seuil d’alerte' : /window/.test(k) ? 'Fenêtre de récidive' : /recid|repeat/.test(k) ? 'Seuil de récidive' : /dispute|litige/.test(k) ? 'Délai de litige' : k;
 const groupOf = (k: string) => /dispute|litige|payment|paiement/.test(k) ? 'Paiements' : /detect|mask|alert|recid|window|repeat/.test(k) ? 'Détection de contacts' : 'Plateforme';
 const display = (s: Setting) => /window/.test(s.key) ? `${s.value} jours` : /dispute|litige/.test(s.key) ? `${s.value} h` : s.value.replace('.', ',');
+const settingStyle = (key: string) => /mask/.test(key)
+  ? { icon: Shield, color: 'bg-navy' }
+  : /dispute|litige|payment|paiement/.test(key)
+    ? { icon: Clock, color: 'bg-leaf' }
+    : { icon: Bell, color: 'bg-brand' };
 export function AdminSettingsPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin', 'settings'], queryFn: () => Api.settings() });
@@ -217,7 +286,7 @@ export function AdminSettingsPage() {
   return (
     <Screen title="Paramètres" nav>
       {q.isLoading ? <Loading /> : groups.map(([g, list]) => (
-        <section key={g} className="mb-5"><h2 className="mb-2 px-2 text-[14px] font-bold text-navy">{g}</h2>
+        <section key={g} className="mb-2"><h2 className="mb-2 px-1 text-[12px] font-medium uppercase tracking-wide text-muted">{g}</h2>
           <ul className="card !p-0">{list.map((s) => (
             <li key={s.key} className="border-b border-line last:border-0">
               {edit === s.key ? (
@@ -225,11 +294,25 @@ export function AdminSettingsPage() {
                   <label className="sr-only" htmlFor="sv">{labelOf(s.key)}</label><input id="sv" autoFocus value={val} onChange={(e) => setVal(e.target.value)} className="input !h-11 flex-1" inputMode="decimal" />
                   <button className="btn-primary !h-11 !w-auto px-4 !text-[15px]" disabled={m.isPending}>OK</button>
                 </form>
-              ) : <button onClick={() => { setEdit(s.key); setVal(s.value); }} className="focus-ring flex min-h-14 w-full items-center justify-between px-4 text-left"><span className="text-[16px]">{labelOf(s.key)}</span><span className="text-[16px] font-bold text-navy">{display(s)}</span></button>}
+              ) : (() => {
+                const { icon: Icon, color } = settingStyle(s.key);
+                return <button onClick={() => { setEdit(s.key); setVal(s.value); }} className="focus-ring flex min-h-[54px] w-full items-center gap-3 px-3.5 text-left">
+                  <span className={`flex size-8 shrink-0 items-center justify-center rounded-[9px] text-white ${color}`}><Icon size={18} strokeWidth={1.9} aria-hidden /></span>
+                  <span className="flex-1 text-[15px] font-semibold text-ink">{labelOf(s.key)}</span>
+                  <span className="text-[15px] text-ink">{display(s)}</span>
+                  <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden />
+                </button>;
+              })()}
             </li>))}
           </ul></section>
       ))}
-      <section><h2 className="mb-2 px-2 text-[14px] font-bold text-navy">Plateforme</h2><div className="card flex items-center justify-between"><span className="text-[16px]">Données initiales</span><Badge tone="leaf">Acceptées</Badge></div></section>
+      <section className="mt-2"><h2 className="mb-2 px-1 text-[12px] font-medium uppercase tracking-wide text-muted">Plateforme</h2>
+        <Link to="/a/utilisateurs" className="card focus-ring flex min-h-[54px] w-full items-center gap-3 !px-3.5 !py-2.5 text-left">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-navy text-white"><List size={18} strokeWidth={1.9} aria-hidden /></span>
+          <span className="flex-1 text-[15px] font-semibold text-ink">Données initiales</span>
+          <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden />
+        </Link>
+      </section>
       <ErrorNote>{m.error instanceof ApiError ? m.error.friendly : ''}</ErrorNote>
     </Screen>
   );
