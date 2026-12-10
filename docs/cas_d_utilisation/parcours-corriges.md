@@ -1,6 +1,6 @@
 # Relais Diaspora - parcours corrigés
 
-Corrections par rapport au PDF initial : litige, rejet d'intervenant, avis (S), variantes par type de demande, chemins alternatifs, journal des rôles. Les ajouts sont marqués **[+]**. Les étapes (S) dépendent des modules F15/F16.
+Corrections par rapport au PDF initial : litige, rejet d'intervenant, avis client vers intervenant (S), variantes par type de demande, chemins alternatifs, journal des rôles. Les ajouts sont marqués **[+]**. Les étapes (S) dépendent des modules F15/F16.
 
 ## 1. Parcours du client
 1. Inscription / Connexion (consentement)
@@ -23,7 +23,7 @@ Corrections par rapport au PDF initial : litige, rejet d'intervenant, avis (S), 
 18. **[+]** Pendant 72 h : confirmer ou ouvrir un litige (motif)
 19. Versement envoyé
 20. Clôture et génération du reçu
-21. **[+] (S)** Avis sur l'intervenant
+21. **[+] (S)** Avis du client sur l'intervenant
 
 ## 2. Parcours de l'intervenant
 1. Inscription / Connexion
@@ -45,7 +45,6 @@ Corrections par rapport au PDF initial : litige, rejet d'intervenant, avis (S), 
 17. Versement envoyé
 18. Confirmation du versement par l'intervenant (corrige "par Koffi")
 19. Paiement clôturé
-20. **[+] (S)** Avis sur le client
 
 ## 3. Parcours du responsable
 1. Connexion, tableau de bord
@@ -55,7 +54,7 @@ Corrections par rapport au PDF initial : litige, rejet d'intervenant, avis (S), 
 
 ## 4. Parcours de l'administrateur
 1. Connexion administrateur, tableau de bord
-2. **Gestion des utilisateurs** : liste, statut, rôles, attribution ou modification d'un rôle, **journal de la modification [+]**
+2. **Gestion des utilisateurs** : liste, statut, rôles, attribution ou modification d'un rôle; journal de la modification **[+] (persistance à arbitrer selon le DDD)**
 3. **Gestion des paramètres** : seuils de détection, délai de litige (72 h), données initiales
 
 ## 5. Variantes par type de demande **[+]**
@@ -72,14 +71,16 @@ Corrections par rapport au PDF initial : litige, rejet d'intervenant, avis (S), 
 | Aucune offre | notification au client, modification ou annulation |
 | Paiement échoué | le paiement passe à `echec` ; une nouvelle tentative crée un paiement avec une nouvelle clé d'idempotence |
 | Webhook rejoué ou signature invalide | ignoré (event_id unique), journalisé |
-| Code de remise erroné | tentatives limitées, alerte au-delà |
+| Code de remise erroné | compteur Redis `code:{mission_id}` (TTL 1 h ou jusqu'à validation); au-delà de 3 essais, alerte au responsable et régénération possible par le client |
 | Contact échangé dans le chat | message masqué, detection_log, alerte au responsable |
 | Litige après 72 h | refusé |
 | Silence du client après 72 h | pas de versement automatique ; paiement maintenu en attente de confirmation |
 
 ## 7. Points à trancher
-- **Code de remise** : stocké uniquement sous forme de hash. Le client le reçoit une fois à l'attribution ; avant la livraison, il peut demander sa régénération, ce qui invalide immédiatement l'ancien code. Chaque nouveau code n'est renvoyé qu'une fois.
+- **Code de remise** : stocké uniquement sous forme de hash. Le client le reçoit une fois à l'attribution ; avant la livraison, il peut demander sa régénération, ce qui invalide immédiatement l'ancien code. Le compteur d'essais est temporaire dans Redis; après plus de 3 essais, une alerte est prévue.
 - **Qui saisit le code** : j'ai retenu que le client le remet sur place et que l'intervenant le saisit (cohérent avec "validation du code" côté intervenant).
-- **États de `payments`** : le DDD ne les énumère pas ; le contrat OpenAPI et le diagramme d'états précisent les statuts utilisés.
-- **Appel audio** : absent du DDD, à préciser ou à retirer.
+- **États de `payments`** : le DDD énumère maintenant `initie`, `attente_fonds`, `echec`, `sequestre`, `attente_confirmation`, `versement_envoye`, `cloture`, `litige` et `rembourse`. Le diagramme détaille le flux; le sens de `attente_confirmation` reste à harmoniser avec sa description OpenAPI.
+- **Pièces jointes de litige** : le DDD prévoit l'examen des preuves déjà présentes, sans fichier propre au litige; l'OpenAPI expose encore `file_ids` dans `CreateDispute`.
+- **Journal d'audit administrateur** : non modélisé dans les 19 tables; décider d'ajouter une table dédiée ou de retirer la promesse de journalisation.
+- **Appel audio** : le DDD prévoit un jeton LiveKit éphémère pour les participants de la mission; ni appel ni enregistrement ne sont stockés parmi les 19 tables.
 - **Reçu final** : généré à la volée depuis `payments` et `ledger_entries`, sans table.

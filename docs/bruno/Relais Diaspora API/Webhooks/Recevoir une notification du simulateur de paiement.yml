@@ -1,0 +1,131 @@
+info:
+  name: Recevoir une notification du simulateur de paiement
+  type: http
+  seq: 1
+  tags:
+    - Webhooks
+
+http:
+  method: POST
+  url: "{{baseUrl}}/webhooks/psp"
+  headers:
+    - name: X-Webhook-Signature
+      value: ""
+      description: Format fourni par le prestataire de paiement.
+  body:
+    type: json
+    data: |-
+      {
+        "event_id": "",
+        "payment_id": 0,
+        "event": "payment_succeeded",
+        "provider_reference": "",
+        "occurred_at": ""
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Notification traitée ou déjà traitée (idempotence)
+    request:
+      url: "{{baseUrl}}/webhooks/psp"
+      method: POST
+      headers:
+        - name: X-Webhook-Signature
+          value: ""
+          description: Format fourni par le prestataire de paiement.
+      body:
+        type: json
+        data: |-
+          {
+            "event_id": "",
+            "payment_id": 0,
+            "event": "payment_succeeded",
+            "provider_reference": "",
+            "occurred_at": ""
+          }
+    response:
+      status: 200
+      statusText: OK
+      body:
+        type: text
+        data: ""
+  - name: 401 Response
+    description: Signature absente ou invalide
+    request:
+      url: "{{baseUrl}}/webhooks/psp"
+      method: POST
+      headers:
+        - name: X-Webhook-Signature
+          value: ""
+          description: Format fourni par le prestataire de paiement.
+      body:
+        type: json
+        data: |-
+          {
+            "event_id": "",
+            "payment_id": 0,
+            "event": "payment_succeeded",
+            "provider_reference": "",
+            "occurred_at": ""
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 422 Response
+    description: Données invalides
+    request:
+      url: "{{baseUrl}}/webhooks/psp"
+      method: POST
+      headers:
+        - name: X-Webhook-Signature
+          value: ""
+          description: Format fourni par le prestataire de paiement.
+      body:
+        type: json
+        data: |-
+          {
+            "event_id": "",
+            "payment_id": 0,
+            "event": "payment_succeeded",
+            "provider_reference": "",
+            "occurred_at": ""
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |
+  Endpoint serveur à serveur.
+  La signature (`X-Webhook-Signature`) est vérifiée avant traitement. Les
+  documents du projet ne définissent pas l'algorithme, l'encodage, le
+  contenu signé ni une fenêtre d'horodatage ; ces paramètres doivent être
+  convenus avec le prestataire avant l'implémentation.
+  Le traitement est idempotent via `event_id` (verrou Redis + contrainte
+  unique `webhook_events.event_id` en PostgreSQL).

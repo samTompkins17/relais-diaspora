@@ -1,0 +1,343 @@
+info:
+  name: Modifier une demande sans offre (client)
+  type: http
+  seq: 4
+  tags:
+    - Demandes
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/requests/:id"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "title": "",
+        "description": "",
+        "location": "",
+        "deadline": "",
+        "budget_max": 0,
+        "category": "",
+        "appointment_at": "",
+        "start_date": "",
+        "end_date": "",
+        "address": "",
+        "quote_amount": 0,
+        "items": [
+          {
+            "label": "",
+            "quantity": 0
+          }
+        ]
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Demande modifiée
+    request:
+      url: "{{baseUrl}}/requests/:id"
+      method: PATCH
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "title": "",
+            "description": "",
+            "location": "",
+            "deadline": "",
+            "budget_max": 0,
+            "category": "",
+            "appointment_at": "",
+            "start_date": "",
+            "end_date": "",
+            "address": "",
+            "quote_amount": 0,
+            "items": [
+              {
+                "label": "",
+                "quantity": 0
+              }
+            ]
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "client_id": 0,
+            "type": "course",
+            "title": "",
+            "description": "",
+            "status": "publiee",
+            "selected_offer_id": "",
+            "location": "",
+            "deadline": "",
+            "budget_max": "",
+            "category": "",
+            "appointment_at": "",
+            "start_date": "",
+            "end_date": "",
+            "address": "",
+            "quote_amount": "",
+            "items": [
+              {
+                "label": "",
+                "quantity": 0
+              }
+            ],
+            "created_at": "",
+            "milestones": [
+              {
+                "id": 0,
+                "request_id": 0,
+                "label": "",
+                "amount": 0,
+                "position": 0,
+                "status": "a_payer",
+                "payment_id": "",
+                "validated_at": ""
+              }
+            ]
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/requests/:id"
+      method: PATCH
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "title": "",
+            "description": "",
+            "location": "",
+            "deadline": "",
+            "budget_max": 0,
+            "category": "",
+            "appointment_at": "",
+            "start_date": "",
+            "end_date": "",
+            "address": "",
+            "quote_amount": 0,
+            "items": [
+              {
+                "label": "",
+                "quantity": 0
+              }
+            ]
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/requests/:id"
+      method: PATCH
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "title": "",
+            "description": "",
+            "location": "",
+            "deadline": "",
+            "budget_max": 0,
+            "category": "",
+            "appointment_at": "",
+            "start_date": "",
+            "end_date": "",
+            "address": "",
+            "quote_amount": 0,
+            "items": [
+              {
+                "label": "",
+                "quantity": 0
+              }
+            ]
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/requests/:id"
+      method: PATCH
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "title": "",
+            "description": "",
+            "location": "",
+            "deadline": "",
+            "budget_max": 0,
+            "category": "",
+            "appointment_at": "",
+            "start_date": "",
+            "end_date": "",
+            "address": "",
+            "quote_amount": 0,
+            "items": [
+              {
+                "label": "",
+                "quantity": 0
+              }
+            ]
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 409 Response
+    description: Transition d'état impossible ou opération déjà effectuée
+    request:
+      url: "{{baseUrl}}/requests/:id"
+      method: PATCH
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "title": "",
+            "description": "",
+            "location": "",
+            "deadline": "",
+            "budget_max": 0,
+            "category": "",
+            "appointment_at": "",
+            "start_date": "",
+            "end_date": "",
+            "address": "",
+            "quote_amount": 0,
+            "items": [
+              {
+                "label": "",
+                "quantity": 0
+              }
+            ]
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 422 Response
+    description: Données invalides
+    request:
+      url: "{{baseUrl}}/requests/:id"
+      method: PATCH
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "title": "",
+            "description": "",
+            "location": "",
+            "deadline": "",
+            "budget_max": 0,
+            "category": "",
+            "appointment_at": "",
+            "start_date": "",
+            "end_date": "",
+            "address": "",
+            "quote_amount": 0,
+            "items": [
+              {
+                "label": "",
+                "quantity": 0
+              }
+            ]
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }

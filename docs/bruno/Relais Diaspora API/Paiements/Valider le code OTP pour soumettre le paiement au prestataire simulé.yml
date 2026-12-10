@@ -1,0 +1,238 @@
+info:
+  name: Valider le code OTP pour soumettre le paiement au prestataire simulé
+  type: http
+  seq: 2
+  tags:
+    - Paiements
+
+http:
+  method: POST
+  url: "{{baseUrl}}/payments/:id/verify-otp"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "otp_code": ""
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: OTP validé, paiement en attente de confirmation prestataire
+    request:
+      url: "{{baseUrl}}/payments/:id/verify-otp"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "otp_code": ""
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "mission_id": 0,
+            "milestone_id": "",
+            "amount": 0,
+            "currency": "XOF",
+            "status": "initie",
+            "provider_reference": "",
+            "confirmed_client_at": "",
+            "confirmed_intervenant_at": "",
+            "confirmation_deadline_at": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/payments/:id/verify-otp"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "otp_code": ""
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/payments/:id/verify-otp"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "otp_code": ""
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/payments/:id/verify-otp"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "otp_code": ""
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 409 Response
+    description: Transition d'état impossible ou opération déjà effectuée
+    request:
+      url: "{{baseUrl}}/payments/:id/verify-otp"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "otp_code": ""
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 422 Response
+    description: Données invalides
+    request:
+      url: "{{baseUrl}}/payments/:id/verify-otp"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "otp_code": ""
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 429 Response
+    description: Trop de tentatives, réessayer plus tard
+    request:
+      url: "{{baseUrl}}/payments/:id/verify-otp"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "otp_code": ""
+          }
+    response:
+      status: 429
+      statusText: Too Many Requests
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |
+  Vérifie le hash du code OTP dans Redis (nombre de tentatives limité).
+  Fait passer le paiement de `initie` à `attente_fonds`.

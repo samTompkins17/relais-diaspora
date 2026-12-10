@@ -4,37 +4,33 @@ title: Diagramme d'états — Mission
 stateDiagram-v2
     direction LR
 
-    [*] --> Publiee : Demande publiée
+    [*] --> attribuee
+    attribuee --> annulee : Annulation autorisée
+    attribuee --> en_cours : L'intervenant commence la mission
 
-    Publiee --> Attribuee : Offre choisie / mission créée
-    Publiee --> Annulee : Demande annulée
+    en_cours --> preuve_deposee : L'intervenant dépose une preuve
+    preuve_deposee --> en_cours : Étape suivante / poursuite
+    preuve_deposee --> en_route : Livraison déclarée / départ
+    en_cours --> en_route : Départ sans étape de preuve distincte
 
-    Attribuee --> EnCours : Paiement sécurisé / intervenant démarre
-    Attribuee --> Annulee : Annulation autorisée
+    en_route --> livree : Code de remise valide et non utilisé
+    livree --> confirmee : Le client confirme la réception
+    confirmee --> [*]
+    annulee --> [*]
 
-    EnCours --> PreuveDeposee : Intervenant dépose une preuve
-    PreuveDeposee --> EnCours : Étape suivante / poursuite
-    PreuveDeposee --> EnRoute : Livraison déclarée / départ
-    EnCours --> EnRoute : Départ sans étape de preuve distincte
-
-    EnRoute --> Livree : Code de remise valide et non utilisé
-    Livree --> Confirmee : Client confirme la réception
-    Confirmee --> [*]
-
-    Annulee --> [*]
-
-    note right of Publiee
-      La mission est créée après
-      sélection d'une offre.
+    note right of attribuee
+      missions.statut = attribuee.
+      La demande et les offres ont
+      leur propre cycle d'états.
     end note
 
-    note right of Livree
-      Le code de remise est contrôlé
-      par son hash et utilisé une seule fois.
-      Le délai de litige commence.
+    note right of livree
+      Le code est stocké sous forme de hash
+      et ne peut être utilisé qu'une fois.
     end note
 
-    note right of Confirmee
-      La clôture métier intervient après
-      les confirmations requises du paiement.
+    note right of confirmee
+      missions.statut = confirmee.
+      cloturee_at est renseigné quand
+      les confirmations du paiement sont terminées.
     end note

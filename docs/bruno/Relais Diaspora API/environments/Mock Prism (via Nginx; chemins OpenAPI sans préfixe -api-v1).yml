@@ -1,0 +1,4 @@
+name: Mock Prism (via Nginx; chemins OpenAPI sans préfixe /api/v1)
+variables:
+  - name: baseUrl
+    value: http://localhost/mock

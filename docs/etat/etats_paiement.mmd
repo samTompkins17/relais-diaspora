@@ -4,52 +4,73 @@ title: Diagramme d'états — Paiement
 stateDiagram-v2
     direction LR
 
-    [*] --> Initie : Client initie le paiement
-    Initie --> AttenteFonds : OTP validé / demande prestataire
-    AttenteFonds --> Sequestre : Webhook valide / fonds reçus
-    AttenteFonds --> Echec : Webhook valide / paiement échoué
+    [*] --> initie : Client initie le paiement
+    initie --> attente_fonds : OTP validé / demande prestataire
+    attente_fonds --> sequestre : Webhook valide / fonds reçus
+    attente_fonds --> echec : Webhook valide / paiement échoué
 
-    Sequestre --> AttenteConfirmation : Livraison validée / délai de litige démarré
-    AttenteConfirmation --> VersementEnvoye : Client confirme la réception
-    VersementEnvoye --> Cloture : Intervenant confirme la réception
+    sequestre --> attente_confirmation : Livraison validée / délai de litige démarré
+    attente_confirmation --> versement_envoye : Client confirme la réception
+    versement_envoye --> cloture : Intervenant confirme la réception du versement
 
-    AttenteConfirmation --> Litige : Client ouvre un litige dans le délai
-    Litige --> VersementEnvoye : Responsable décide le versement
-    Litige --> Rembourse : Responsable décide le remboursement
+    attente_confirmation --> litige : Ouverture par le client dans les 72 h
+    litige --> versement_envoye : Responsable décide le versement
+    litige --> rembourse : Responsable décide le remboursement
 
-    Cloture --> [*]
-    Rembourse --> [*]
-    Echec --> [*]
+    cloture --> [*]
+    rembourse --> [*]
+    echec --> [*]
 
-    note right of Initie
+    note right of initie
+      payments.etat = initie.
       La clé d'idempotence protège
       contre les doubles demandes.
     end note
 
-    note right of AttenteFonds
+    note right of attente_fonds
+      payments.etat = attente_fonds.
       Le paiement attend la confirmation
       du prestataire via webhook signé.
     end note
 
-    note right of Echec
+    note right of echec
+      payments.etat = echec.
       Une nouvelle tentative crée un nouveau paiement
       avec une nouvelle clé d'idempotence.
     end note
 
-    note right of Sequestre
-      Les fonds sont conservés.
-      Le journal ledger_entries est écrit
-      sans modification ni suppression.
+    note right of sequestre
+      payments.etat = sequestre.
+      Les fonds sont conservés dans
+      des ledger_entries immuables.
     end note
 
-    note right of AttenteConfirmation
-      Le délai de litige est de 72 h
-      selon le paramétrage indiqué dans le DDD.
+    note right of attente_confirmation
+      payments.etat = attente_confirmation.
+      Le délai de litige est de 72 h.
       Son expiration seule ne déclenche pas
-      le versement ; sans confirmation, le paiement reste en attente.
+      le versement: sans confirmation du client,
+      le paiement reste en attente.
     end note
 
-    note right of Litige
-      Le versement est gelé jusqu'à
-      la décision du responsable.
+    note right of versement_envoye
+      payments.etat = versement_envoye.
+      L'intervenant confirme la réception
+      avant le passage à cloture.
+    end note
+
+    note right of litige
+      disputes.etat = ouvert puis tranche.
+      Un litige est refusé après le délai
+      de 72 h; le versement reste gelé
+      jusqu'à la décision du responsable.
+    end note
+
+    note left of attente_confirmation
+      À harmoniser avec l'OpenAPI:
+      PaymentStatus décrit aussi cet état
+      comme la confirmation par l'intervenant,
+      et permet un litige de non-réception
+      après le délai. Le DDD limite les litiges
+      à 72 h; ce diagramme suit le DDD.
     end note

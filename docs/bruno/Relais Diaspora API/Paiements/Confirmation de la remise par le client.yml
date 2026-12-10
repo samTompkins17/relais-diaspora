@@ -1,0 +1,144 @@
+info:
+  name: Confirmation de la remise par le client
+  type: http
+  seq: 3
+  tags:
+    - Paiements
+
+http:
+  method: POST
+  url: "{{baseUrl}}/payments/:id/confirm-client"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Confirmation client enregistrée et versement déclenché
+    request:
+      url: "{{baseUrl}}/payments/:id/confirm-client"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "mission_id": 0,
+            "milestone_id": "",
+            "amount": 0,
+            "currency": "XOF",
+            "status": "initie",
+            "provider_reference": "",
+            "confirmed_client_at": "",
+            "confirmed_intervenant_at": "",
+            "confirmation_deadline_at": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/payments/:id/confirm-client"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/payments/:id/confirm-client"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/payments/:id/confirm-client"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 409 Response
+    description: Transition d'état impossible ou opération déjà effectuée
+    request:
+      url: "{{baseUrl}}/payments/:id/confirm-client"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: "Le client valide la remise (paiement `sequestre` et mission `livree`) : le paiement passe à `versement_envoye`, `confirmed_client_at` est renseigné, la mission passe à `confirmee` et l'écriture de sortie est créée dans `ledger_entries`. Une fois le versement accepté par le prestataire simulé, le paiement passe à `attente_confirmation` et `confirmation_deadline_at` est posée. Sans confirmation du client, les fonds restent séquestrés ; le client peut contester via un litige."

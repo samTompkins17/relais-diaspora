@@ -1,0 +1,157 @@
+info:
+  name: Régénérer le code de remise (client)
+  type: http
+  seq: 6
+  tags:
+    - Missions
+
+http:
+  method: POST
+  url: "{{baseUrl}}/missions/:id/delivery-code/regenerate"
+  params:
+    - name: id
+      value: "1"
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Nouveau code
+    request:
+      url: "{{baseUrl}}/missions/:id/delivery-code/regenerate"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "delivery_code": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/missions/:id/delivery-code/regenerate"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/missions/:id/delivery-code/regenerate"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/missions/:id/delivery-code/regenerate"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 409 Response
+    description: Transition d'état impossible ou opération déjà effectuée
+    request:
+      url: "{{baseUrl}}/missions/:id/delivery-code/regenerate"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 429 Response
+    description: Trop de tentatives, réessayer plus tard
+    request:
+      url: "{{baseUrl}}/missions/:id/delivery-code/regenerate"
+      method: POST
+      params:
+        - name: id
+          value: "1"
+          type: path
+    response:
+      status: 429
+      statusText: Too Many Requests
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: Invalide l'ancien code et renvoie le nouveau en clair, une seule fois. Possible tant que la mission n'est pas livrée.

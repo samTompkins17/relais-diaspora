@@ -1,0 +1,45 @@
+opencollection: 1.0.0
+
+info:
+  name: Relais Diaspora API
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+docs:
+  content: |
+    API REST de Relais Diaspora (monolithe modulaire API-first sous `/api/v1`).
+    Application PWA permettant de publier des demandes (course, service, maison,
+    construction), de recevoir des offres, de suivre des missions avec preuves,
+    de communiquer sans exposer les coordonnées personnelles et de gérer un
+    paiement séquestré simulé avec gestion des litiges.
+
+    Ce document décrit le contrat fonctionnel cible ; il ne garantit pas que
+    toutes les routes métier soient déjà disponibles dans l'API Laravel.
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
+    openapi:
+      - sourceUrl: ../../openapi.yaml
+        groupBy: tags
+        lastSyncDate: 2026-12-04T14:03:26.708Z
+        specHash: 9e4ed35163a15a45401e6801f0875646
+        autoCheck: true
+        autoCheckInterval: 5

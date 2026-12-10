@@ -1,0 +1,6 @@
+info:
+  name: Litiges
+  type: folder
+
+request:
+  auth: inherit

@@ -1,0 +1,1874 @@
+{
+  "info": {
+    "name": "Relais Diaspora API v1.3.0",
+    "_postman_id": "63cf889c-1523-44d6-91fc-25a01eb626ed",
+    "description": "Collection générée depuis openapi.yaml (contrat). Variables : baseUrl, token, challenge_id, request_id, mission_id, payment_id.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Authentification",
+      "item": [
+        {
+          "name": "POST /auth/register : Créer un compte (client ou intervenant)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pseudonym\": \"Akouvi\",\n  \"email\": \"akouvi@example.tg\",\n  \"phone\": \"90123456\",\n  \"password\": \"motdepasse1\",\n  \"role\": \"client\",\n  \"consent\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.environment.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login : Connecter un utilisateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"client@demo.tg\",\n  \"password\": \"Demo#2026-ChangeMe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Vérifie l'e-mail et le mot de passe, puis envoie un code OTP simulé (TTL 5 min dans Redis). La connexion se termine par `POST /auth/verify-otp`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 202) pm.environment.set('challenge_id', pm.response.json().challenge_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/logout : Révoquer le jeton Sanctum courant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /auth/me : Récupérer le profil de l'utilisateur connecté",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /intervenants/verification-document : Déposer la pièce justificative d'un intervenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/intervenants/verification-document",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "intervenants",
+                "verification-document"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"specialty_type\": \"livreur\",\n  \"file_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Permet à un intervenant en attente (ou rejeté) de soumettre une pièce\npréalablement téléversée via `POST /files` pour validation par un responsable."
+          }
+        },
+        {
+          "name": "POST /auth/verify-otp : Valider le code OTP de connexion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challenge_id\": \"{{challenge_id}}\",\n  \"otp_code\": \"000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) pm.environment.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Intervenants",
+      "item": [
+        {
+          "name": "GET /intervenants/{id}/reviews : Lister les avis d'un intervenant",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/intervenants/:id/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "intervenants",
+                ":id",
+                "reviews"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "`id` correspond à `IntervenantProfile.user_id`. Les avis sont associés à\nl'intervenant via l'offre liée à la mission. Le résumé porte sur tous ses\navis, indépendamment de la page retournée."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fichiers",
+      "item": [
+        {
+          "name": "POST /files : Téléverser un fichier sur le stockage privé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/files",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "files"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "type",
+                  "value": "piece_identite",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Contrôle le type MIME et la taille côté serveur, supprime les métadonnées\nEXIF des images et stocke le fichier sur le disque privé."
+          }
+        },
+        {
+          "name": "GET /files/{id} : Télécharger un fichier privé",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/files/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{file_id}}"
+                }
+              ]
+            },
+            "description": "Le fichier n'est renvoyé qu'après vérification des droits de l'utilisateur\nsur la ressource à laquelle il est rattaché. Les fichiers ne sont pas\naccessibles par URL publique."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Demandes",
+      "item": [
+        {
+          "name": "GET /requests : Lister les demandes accessibles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "L'accès est contrôlé à la fois par rôle et par droits sur chaque ressource.\nUn client ne voit que ses propres demandes. Un intervenant validé voit les\ndemandes publiées ; l'adresse des demandes `maison` est omise ou renvoyée\nà `null` tant que son offre n'est pas retenue."
+          }
+        },
+        {
+          "name": "POST /requests : Publier une demande",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"course\",\n  \"title\": \"Provisions du mois\",\n  \"description\": \"Courses pour ma mère\",\n  \"location\": \"Lomé, Bè\",\n  \"deadline\": \"2026-12-30T10:00:00Z\",\n  \"budget_max\": 30000,\n  \"items\": [\n    {\n      \"label\": \"Riz 25 kg\",\n      \"quantity\": 1\n    },\n    {\n      \"label\": \"Huile\",\n      \"quantity\": 2\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.environment.set('request_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /requests/{id} : Consulter le détail d'une demande",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{request_id}}"
+                }
+              ]
+            },
+            "description": "L'accès est contrôlé à la fois par rôle et par droits sur la ressource.\nPour une demande de type `maison`, le champ `address` est omis ou renvoyé\nà `null` pour les intervenants tant que leur offre n'a pas été retenue."
+          }
+        },
+        {
+          "name": "PATCH /requests/{id} : Modifier une demande sans offre (client)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{request_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"texte\",\n  \"description\": \"texte\",\n  \"location\": \"texte\",\n  \"deadline\": \"2026-12-20T10:00:00Z\",\n  \"budget_max\": 0,\n  \"category\": \"texte\",\n  \"appointment_at\": \"2026-12-20T10:00:00Z\",\n  \"start_date\": \"2026-12-20\",\n  \"end_date\": \"2026-12-20\",\n  \"address\": \"texte\",\n  \"quote_amount\": 1,\n  \"items\": [\n    {\n      \"label\": \"texte\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /requests/{id}/cancel : Annuler une demande (si aucune exécution démarrée)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/:id/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{request_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /requests/{id}/milestones : Lister les jalons d'une demande de construction",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/:id/milestones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                ":id",
+                "milestones"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{request_id}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Offres",
+      "item": [
+        {
+          "name": "GET /requests/{id}/offers : Lister les offres reçues sur une demande",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/:id/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                ":id",
+                "offers"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{request_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /requests/{id}/offers : Proposer une offre sur une demande",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/:id/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                ":id",
+                "offers"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{request_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 25000,\n  \"estimated_delay_hours\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /offers/{id}/accept : Accepter une offre et créer la mission",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offers/:id/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offers",
+                ":id",
+                "accept"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{offer_id}}"
+                }
+              ]
+            },
+            "description": "Retient l'offre choisie par le client, clôture les autres offres de la\ndemande, crée la mission au statut `attribuee` et génère le code de remise\nà usage unique. Seul le client ayant publié la demande reçoit le code en\nclair, une seule fois dans cette réponse ; seul son hash est conservé."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.environment.set('mission_id', pm.response.json().mission.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Missions",
+      "item": [
+        {
+          "name": "GET /missions : Lister les missions de l'utilisateur authentifié",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/missions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "missions"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /missions/{id} : Consulter le détail d'une mission et ses étapes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/missions/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "missions",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{mission_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /missions/{id}/steps : Déclarer une étape de mission",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/missions/:id/steps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "missions",
+                ":id",
+                "steps"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{mission_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"step\": \"en_cours\",\n  \"note\": \"Je commence les achats\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Une étape est enregistrée côté serveur par l'intervenant assigné.\nLa transition respecte la machine à états de la mission (`en_cours`,\n`preuve_deposee`, `en_route`). Le passage final à `livree` s'effectue\nvia `POST /missions/{id}/deliver` avec le code de remise."
+          }
+        },
+        {
+          "name": "POST /missions/{id}/deliver : Valider la livraison avec le code de remise",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/missions/:id/deliver",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "missions",
+                ":id",
+                "deliver"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{mission_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"delivery_code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "L'intervenant saisit le code de remise communiqué sur place par le client. Le hash du code est vérifié et consommé à usage unique (`en_route` -> `livree`). Le paiement reste `sequestre` : les fonds ne sont versés qu'après la confirmation du client (`POST /payments/{id}/confirm-client`)."
+          }
+        },
+        {
+          "name": "POST /missions/{id}/reviews : Déposer un avis sur l'intervenant d'une mission clôturée (fonctionnalité S)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/missions/:id/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "missions",
+                ":id",
+                "reviews"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{mission_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Très ponctuel, merci.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "L'intervenant évalué est déduit de l'offre liée à la mission. Son identifiant\nn'est pas accepté dans le corps de la requête."
+          }
+        },
+        {
+          "name": "POST /missions/{id}/delivery-code/regenerate : Régénérer le code de remise (client)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/missions/:id/delivery-code/regenerate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "missions",
+                ":id",
+                "delivery-code",
+                "regenerate"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{mission_id}}"
+                }
+              ]
+            },
+            "description": "Invalide l'ancien code et renvoie le nouveau en clair, une seule fois. Possible tant que la mission n'est pas livrée."
+          }
+        },
+        {
+          "name": "POST /milestones/{id}/validate : Valider un jalon payé (client)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/milestones/:id/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "milestones",
+                ":id",
+                "validate"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{milestone_id}}"
+                }
+              ]
+            },
+            "description": "Débloque le versement du jalon."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Messagerie",
+      "item": [
+        {
+          "name": "GET /missions/{id}/messages : Consulter les messages d'une mission",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/missions/:id/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "missions",
+                ":id",
+                "messages"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{mission_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /missions/{id}/messages : Envoyer un message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/missions/:id/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "missions",
+                ":id",
+                "messages"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{mission_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Bonjour, je suis en route.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Le message est analysé côté serveur avant diffusion (détection de\ncoordonnées ou de messages fractionnés dans Redis). Les contacts détectés\nsont masqués, journalisés dans `detection_logs` et peuvent générer une\nalerte pour le responsable."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Appels",
+      "item": [
+        {
+          "name": "POST /missions/{id}/call-token : Générer un jeton temporaire d'appel audio LiveKit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/missions/:id/call-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "missions",
+                ":id",
+                "call-token"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{mission_id}}"
+                }
+              ]
+            },
+            "description": "Seuls les participants autorisés à la mission peuvent obtenir un jeton\ntemporaire. L'identité affichée est uniquement un pseudonyme ; aucun\nnuméro de téléphone ni e-mail personnel n'est renvoyé."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Paiements",
+      "item": [
+        {
+          "name": "POST /payments : Initier un paiement simulé (avec idempotence et génération OTP)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mission_id\": \"{{mission_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Crée le paiement au statut `initie` et génère un code OTP temporaire\n(TTL 5 min dans Redis). Une même `Idempotency-Key` empêche la création\nd'un doublon ; la clé est conservée pendant 24 h. Une requête répétée\navec la même clé retourne le paiement existant. Après un webhook\n`payment_failed`, une nouvelle tentative crée un nouveau paiement avec\nune nouvelle clé.\n\nAprès un paiement à l'état `echec`, une nouvelle tentative crée un nouveau paiement avec une nouvelle `Idempotency-Key`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([200, 201].includes(pm.response.code)) pm.environment.set('payment_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /payments/{id}/verify-otp : Valider le code OTP pour soumettre le paiement au prestataire simulé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/:id/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                ":id",
+                "verify-otp"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{payment_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp_code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Vérifie le hash du code OTP dans Redis (nombre de tentatives limité).\nFait passer le paiement de `initie` à `attente_fonds`."
+          }
+        },
+        {
+          "name": "POST /payments/{id}/confirm-client : Confirmation de la remise par le client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/:id/confirm-client",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                ":id",
+                "confirm-client"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{payment_id}}"
+                }
+              ]
+            },
+            "description": "Le client valide la remise (paiement `sequestre` et mission `livree`) : le paiement passe à `versement_envoye`, `confirmed_client_at` est renseigné, la mission passe à `confirmee` et l'écriture de sortie est créée dans `ledger_entries`. Une fois le versement accepté par le prestataire simulé, le paiement passe à `attente_confirmation` et `confirmation_deadline_at` est posée. Sans confirmation du client, les fonds restent séquestrés ; le client peut contester via un litige."
+          }
+        },
+        {
+          "name": "POST /payments/{id}/confirm-intervenant : Confirmation de réception du versement par l'intervenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/:id/confirm-intervenant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                ":id",
+                "confirm-intervenant"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{payment_id}}"
+                }
+              ]
+            },
+            "description": "L'intervenant vérifie son compte et confirme la réception (`attente_confirmation` -> `cloture`) : `confirmed_intervenant_at` est renseigné, la mission est clôturée (`closed_at`), la demande passe à `terminee` et le reçu devient disponible."
+          }
+        },
+        {
+          "name": "GET /payments/{id}/receipt : Générer le reçu final d'un paiement clôturé",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/:id/receipt",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                ":id",
+                "receipt"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{payment_id}}"
+                }
+              ]
+            },
+            "description": "Généré à la volée à partir de `payments` et `ledger_entries` (aucune\ntable dédiée aux reçus)."
+          }
+        },
+        {
+          "name": "GET /payments/{id} : Consulter l'état d'un paiement",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{payment_id}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Litiges",
+      "item": [
+        {
+          "name": "POST /payments/{id}/disputes : Ouvrir un litige sur un paiement (contestation du client ou non-reçu de l'intervenant)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/:id/disputes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                ":id",
+                "disputes"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{payment_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Les articles livrés sont incomplets.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Deux cas, issus du cahier des charges :\n- le **client** conteste tant que le paiement est `sequestre` ;\n- l'**intervenant** déclare un versement non reçu lorsque le paiement est `attente_confirmation` et que `now() >= confirmation_deadline_at` (72 h par défaut).\nLe litige gèle le paiement (`litige`). Un responsable décide ensuite du versement ou du remboursement."
+          }
+        },
+        {
+          "name": "GET /disputes : Lister les litiges (responsable)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/disputes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "disputes"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /disputes/{id} : Consulter un litige et ses pièces (responsable)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/disputes/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "disputes",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{dispute_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /disputes/{id}/resolve : Trancher un litige (responsable)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/disputes/:id/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "disputes",
+                ":id",
+                "resolve"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{dispute_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"remboursement\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Enregistre la décision (`versement` vers l'intervenant, ou `remboursement` au client) et crée l'écriture immuable dans `ledger_entries`. `versement` fait passer le paiement à `versement_envoye` (puis `attente_confirmation` après l'envoi) ; `remboursement` le fait passer à `rembourse`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Modération",
+      "item": [
+        {
+          "name": "GET /moderation/intervenants : Lister les dossiers d'intervenants à valider (responsable)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moderation/intervenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moderation",
+                "intervenants"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /moderation/intervenants/{id}/decision : Valider ou rejeter un intervenant (responsable)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moderation/intervenants/:id/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moderation",
+                "intervenants",
+                ":id",
+                "decision"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"reject\",\n  \"reason\": \"Photo floue\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /moderation/alerts : Lister les alertes de détection de contacts (responsable)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moderation/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moderation",
+                "alerts"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /moderation/alerts/{id}/decision : Traiter une alerte de modération (responsable)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moderation/alerts/:id/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moderation",
+                "alerts",
+                ":id",
+                "decision"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"avertir\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /moderation/missions : Superviser les missions (responsable)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moderation/missions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moderation",
+                "missions"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administration",
+      "item": [
+        {
+          "name": "GET /admin/users : Lister les utilisateurs (administrateur)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PATCH /admin/users/{id} : Modifier le rôle ou le statut d'un utilisateur (administrateur)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"actif\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /admin/settings : Consulter les paramètres de la plateforme (administrateur)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "settings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PATCH /admin/settings : Mettre à jour un paramètre global (administrateur)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"detection.mask_threshold\",\n  \"value\": \"60\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /admin/audit-logs : Consulter le journal d'audit administrateur (administrateur)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/audit-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Journal en ajout seul des actions d'administration (qui, quoi, avant, après, quand)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "POST /webhooks/psp : Recevoir une notification du simulateur de paiement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/webhooks/psp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "webhooks",
+                "psp"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"texte\",\n  \"payment_id\": 1,\n  \"event\": \"payment_succeeded\",\n  \"provider_reference\": \"texte\",\n  \"occurred_at\": \"2026-12-20T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Endpoint serveur à serveur.\nLa signature (`X-Webhook-Signature`) est vérifiée avant tout traitement :\nHMAC-SHA256, en hexadécimal, calculé sur le corps brut de la requête avec\nle secret partagé (`PSP_WEBHOOK_SECRET`) ; le préfixe `sha256=` est toléré.\nL'horodatage `occurred_at` doit se situer à ±300 secondes de l'heure du\nserveur. Une notification rejetée (signature ou horodatage) répond 401 et\nest journalisée sous un identifiant technique `invalid:<uuid>` : elle ne\nconsomme jamais l'`event_id` d'un vrai événement.\nLe traitement est idempotent via `event_id` (verrou Redis + contrainte\nunique `webhook_events.event_id` en PostgreSQL)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Temps réel",
+      "item": [
+        {
+          "name": "POST /broadcasting/auth : Autoriser l'abonnement à un canal privé Reverb",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/broadcasting/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "broadcasting",
+                "auth"
+              ]
+            },
+            "description": "Appelé par Laravel Echo avec le même jeton Bearer que le reste de l'API.\nCanaux privés : `private-mission.{id}` (client et intervenant de la mission)\net `private-moderation` (responsables).\nÉvénements diffusés (contenu identique aux ressources REST, jamais de\ncoordonnées personnelles) : `message.sent`, `mission.step`,\n`payment.updated` (canal de la mission) et `alert.raised` (canal moderation)."
+          }
+        }
+      ]
+    }
+  ]
+}

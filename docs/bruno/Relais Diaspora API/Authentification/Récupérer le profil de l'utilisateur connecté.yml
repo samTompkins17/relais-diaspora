@@ -1,0 +1,59 @@
+info:
+  name: Récupérer le profil de l'utilisateur connecté
+  type: http
+  seq: 4
+  tags:
+    - Authentification
+
+http:
+  method: GET
+  url: "{{baseUrl}}/auth/me"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Profil utilisateur courant
+    request:
+      url: "{{baseUrl}}/auth/me"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 0,
+            "pseudonym": "",
+            "role": "client",
+            "status": "actif",
+            "consent_at": ""
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/auth/me"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }

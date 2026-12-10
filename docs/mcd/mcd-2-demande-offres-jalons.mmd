@@ -13,7 +13,7 @@ erDiagram
         varchar lieu
         timestamp delai
         int budget_max_xof
-        varchar statut
+        varchar statut "publiee | attribuee | annulee (DDD)"
         varchar categorie
         timestamp rendez_vous_at
         date periode_debut
@@ -29,7 +29,7 @@ erDiagram
         bigint id PK
         int prix_xof
         int delai_h
-        varchar statut
+        varchar statut "proposee | retenue | cloturee (DDD)"
     }
     construction_milestones {
         bigint id PK

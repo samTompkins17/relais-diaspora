@@ -1,0 +1,234 @@
+info:
+  name: Lister les demandes accessibles
+  type: http
+  seq: 1
+  tags:
+    - Demandes
+
+http:
+  method: GET
+  url: "{{baseUrl}}/requests"
+  params:
+    - name: type
+      value: course
+      type: query
+      disabled: true
+    - name: type
+      value: service
+      type: query
+      disabled: true
+    - name: type
+      value: maison
+      type: query
+      disabled: true
+    - name: type
+      value: construction
+      type: query
+      disabled: true
+    - name: status
+      value: publiee
+      type: query
+      disabled: true
+    - name: status
+      value: attribuee
+      type: query
+      disabled: true
+    - name: status
+      value: terminee
+      type: query
+      disabled: true
+    - name: status
+      value: annulee
+      type: query
+      disabled: true
+    - name: page
+      value: "1"
+      type: query
+    - name: per_page
+      value: "1"
+      type: query
+      description: |
+        Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+        documents du projet ne définissent pas de plafond ni de valeur par défaut.
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Liste paginée des demandes
+    request:
+      url: "{{baseUrl}}/requests"
+      method: GET
+      params:
+        - name: type
+          value: course
+          type: query
+          disabled: true
+        - name: type
+          value: service
+          type: query
+          disabled: true
+        - name: type
+          value: maison
+          type: query
+          disabled: true
+        - name: type
+          value: construction
+          type: query
+          disabled: true
+        - name: status
+          value: publiee
+          type: query
+          disabled: true
+        - name: status
+          value: attribuee
+          type: query
+          disabled: true
+        - name: status
+          value: terminee
+          type: query
+          disabled: true
+        - name: status
+          value: annulee
+          type: query
+          disabled: true
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "data": [
+              {
+                "id": 0,
+                "client_id": 0,
+                "type": "course",
+                "title": "",
+                "description": "",
+                "status": "publiee",
+                "selected_offer_id": "",
+                "location": "",
+                "deadline": "",
+                "budget_max": "",
+                "category": "",
+                "appointment_at": "",
+                "start_date": "",
+                "end_date": "",
+                "address": "",
+                "quote_amount": "",
+                "items": [
+                  {
+                    "label": "",
+                    "quantity": 0
+                  }
+                ],
+                "created_at": "",
+                "milestones": [
+                  {
+                    "id": 0,
+                    "request_id": 0,
+                    "label": "",
+                    "amount": 0,
+                    "position": 0,
+                    "status": "a_payer",
+                    "payment_id": "",
+                    "validated_at": ""
+                  }
+                ]
+              }
+            ],
+            "meta": {
+              "current_page": 0,
+              "last_page": 0,
+              "per_page": 0,
+              "total": 0
+            }
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/requests"
+      method: GET
+      params:
+        - name: type
+          value: course
+          type: query
+          disabled: true
+        - name: type
+          value: service
+          type: query
+          disabled: true
+        - name: type
+          value: maison
+          type: query
+          disabled: true
+        - name: type
+          value: construction
+          type: query
+          disabled: true
+        - name: status
+          value: publiee
+          type: query
+          disabled: true
+        - name: status
+          value: attribuee
+          type: query
+          disabled: true
+        - name: status
+          value: terminee
+          type: query
+          disabled: true
+        - name: status
+          value: annulee
+          type: query
+          disabled: true
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |
+  L'accès est contrôlé à la fois par rôle et par droits sur chaque ressource.
+  Un client ne voit que ses propres demandes. Un intervenant validé voit les
+  demandes publiées ; l'adresse des demandes `maison` est omise ou renvoyée
+  à `null` tant que son offre n'est pas retenue.

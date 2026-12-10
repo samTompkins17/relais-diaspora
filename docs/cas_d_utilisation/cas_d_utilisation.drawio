@@ -1,6 +1,6 @@
-<mxfile host="app.diagrams.net">
+<mxfile host="65bd71144e">
   <diagram name="Page-1" id="azr7yTpUs6_g6857-VDe">
-    <mxGraphModel dx="1070" dy="637" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0" adaptiveColors="auto">
+    <mxGraphModel dx="1115" dy="1142" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0" adaptiveColors="auto">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -8,7 +8,7 @@
           <mxGeometry height="42" width="1450" x="1140" y="656" as="geometry" />
         </mxCell>
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-66" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#64748B;strokeWidth=2;fontStyle=1;verticalAlign=top;spacingTop=12;fontSize=16;" value="Système Relais Diaspora" vertex="1">
-          <mxGeometry height="1080" width="1450" x="1140" y="716" as="geometry" />
+          <mxGeometry height="1170" width="1450" x="1140" y="689" as="geometry" />
         </mxCell>
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-67" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=14;strokeColor=#334155;fillColor=#E2E8F0;labelPerimeter=1;" value="Client" vertex="1">
           <mxGeometry height="110" width="80" x="945" y="966" as="geometry" />
@@ -64,13 +64,10 @@
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-84" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Confirmer la réception du versement" vertex="1">
           <mxGeometry height="68" width="300" x="1530" y="1336" as="geometry" />
         </mxCell>
-        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-85" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Évaluer le client après clôture" vertex="1">
-          <mxGeometry height="68" width="300" x="1530" y="1446" as="geometry" />
-        </mxCell>
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-86" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Valider ou rejeter un intervenant (motif)" vertex="1">
           <mxGeometry height="68" width="300" x="1880" y="786" as="geometry" />
         </mxCell>
-        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-87" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Traiter une alerte (ignorer, avertir, restreindre)" vertex="1">
+        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-87" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Traiter une alerte (ignorer, avertir ou restreindre)" vertex="1">
           <mxGeometry height="68" width="300" x="1880" y="896" as="geometry" />
         </mxCell>
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-88" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Examiner un litige et décider (versement / remboursement)" vertex="1">
@@ -82,7 +79,7 @@
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-90" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Gérer les utilisateurs, statuts et rôles" vertex="1">
           <mxGeometry height="68" width="300" x="2230" y="786" as="geometry" />
         </mxCell>
-        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-91" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Consulter le journal des changements de rôles" vertex="1">
+        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-91" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Journal des changements de rôles (persistance à arbitrer)" vertex="1">
           <mxGeometry height="68" width="300" x="2230" y="896" as="geometry" />
         </mxCell>
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-92" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Paramétrer les seuils et le délai de litige (72 h)" vertex="1">
@@ -96,6 +93,12 @@
         </mxCell>
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-95" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Confirmer la réception et ouvrir un litige (72 h)" vertex="1">
           <mxGeometry height="66" width="290" x="1180" y="1556" as="geometry" />
+        </mxCell>
+        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-129" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Valider un jalon de construction (F16)" vertex="1">
+          <mxGeometry height="68" width="300" x="1530" y="1666" as="geometry" />
+        </mxCell>
+        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-130" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=14;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;" value="Évaluer l&#39;intervenant après clôture (F16)" vertex="1">
+          <mxGeometry height="68" width="300" x="1180" y="1776" as="geometry" />
         </mxCell>
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-96" edge="1" parent="1" source="ZbkK7AU0Z3f6efHuLIZB-67" style="endArrow=none;html=1;strokeColor=#94A3B8;strokeWidth=1.1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ZbkK7AU0Z3f6efHuLIZB-71" value="">
           <mxGeometry relative="1" as="geometry" />
@@ -160,9 +163,6 @@
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-116" edge="1" parent="1" source="ZbkK7AU0Z3f6efHuLIZB-68" style="endArrow=none;html=1;strokeColor=#94A3B8;strokeWidth=1.1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ZbkK7AU0Z3f6efHuLIZB-84" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-117" edge="1" parent="1" source="ZbkK7AU0Z3f6efHuLIZB-68" style="endArrow=none;html=1;strokeColor=#94A3B8;strokeWidth=1.1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ZbkK7AU0Z3f6efHuLIZB-85" value="">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-118" edge="1" parent="1" source="ZbkK7AU0Z3f6efHuLIZB-69" style="endArrow=none;html=1;strokeColor=#94A3B8;strokeWidth=1.1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ZbkK7AU0Z3f6efHuLIZB-72" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
@@ -194,6 +194,12 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="ZbkK7AU0Z3f6efHuLIZB-128" edge="1" parent="1" source="ZbkK7AU0Z3f6efHuLIZB-70" style="endArrow=none;html=1;strokeColor=#94A3B8;strokeWidth=1.1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ZbkK7AU0Z3f6efHuLIZB-92" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-131" edge="1" parent="1" source="ZbkK7AU0Z3f6efHuLIZB-67" style="endArrow=none;html=1;strokeColor=#94A3B8;strokeWidth=1.1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ZbkK7AU0Z3f6efHuLIZB-129" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ZbkK7AU0Z3f6efHuLIZB-132" edge="1" parent="1" source="ZbkK7AU0Z3f6efHuLIZB-67" style="endArrow=none;html=1;strokeColor=#94A3B8;strokeWidth=1.1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ZbkK7AU0Z3f6efHuLIZB-130" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>

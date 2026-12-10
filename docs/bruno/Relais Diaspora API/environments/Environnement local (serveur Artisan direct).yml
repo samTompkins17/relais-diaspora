@@ -1,0 +1,8 @@
+name: Environnement local (serveur Artisan direct)
+variables:
+  - name: baseUrl
+    value: http://localhost:8000/api/v1
+    description: ""
+  - name: token
+    value: ""
+    description: ""

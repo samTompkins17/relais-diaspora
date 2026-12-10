@@ -1,0 +1,275 @@
+info:
+  name: Lister les utilisateurs (administrateur)
+  type: http
+  seq: 1
+  tags:
+    - Administration
+
+http:
+  method: GET
+  url: "{{baseUrl}}/admin/users"
+  params:
+    - name: role
+      value: client
+      type: query
+      disabled: true
+    - name: role
+      value: intervenant
+      type: query
+      disabled: true
+    - name: role
+      value: responsable
+      type: query
+      disabled: true
+    - name: role
+      value: administrateur
+      type: query
+      disabled: true
+    - name: status
+      value: actif
+      type: query
+      disabled: true
+    - name: status
+      value: en_attente
+      type: query
+      disabled: true
+    - name: status
+      value: rejete
+      type: query
+      disabled: true
+    - name: status
+      value: restreint
+      type: query
+      disabled: true
+    - name: status
+      value: suspendu
+      type: query
+      disabled: true
+    - name: page
+      value: "1"
+      type: query
+    - name: per_page
+      value: "1"
+      type: query
+      description: |
+        Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+        documents du projet ne définissent pas de plafond ni de valeur par défaut.
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Liste paginée des utilisateurs
+    request:
+      url: "{{baseUrl}}/admin/users"
+      method: GET
+      params:
+        - name: role
+          value: client
+          type: query
+          disabled: true
+        - name: role
+          value: intervenant
+          type: query
+          disabled: true
+        - name: role
+          value: responsable
+          type: query
+          disabled: true
+        - name: role
+          value: administrateur
+          type: query
+          disabled: true
+        - name: status
+          value: actif
+          type: query
+          disabled: true
+        - name: status
+          value: en_attente
+          type: query
+          disabled: true
+        - name: status
+          value: rejete
+          type: query
+          disabled: true
+        - name: status
+          value: restreint
+          type: query
+          disabled: true
+        - name: status
+          value: suspendu
+          type: query
+          disabled: true
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "data": [
+              {
+                "id": 0,
+                "pseudonym": "",
+                "role": "client",
+                "status": "actif",
+                "consent_at": ""
+              }
+            ],
+            "meta": {
+              "current_page": 0,
+              "last_page": 0,
+              "per_page": 0,
+              "total": 0
+            }
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/admin/users"
+      method: GET
+      params:
+        - name: role
+          value: client
+          type: query
+          disabled: true
+        - name: role
+          value: intervenant
+          type: query
+          disabled: true
+        - name: role
+          value: responsable
+          type: query
+          disabled: true
+        - name: role
+          value: administrateur
+          type: query
+          disabled: true
+        - name: status
+          value: actif
+          type: query
+          disabled: true
+        - name: status
+          value: en_attente
+          type: query
+          disabled: true
+        - name: status
+          value: rejete
+          type: query
+          disabled: true
+        - name: status
+          value: restreint
+          type: query
+          disabled: true
+        - name: status
+          value: suspendu
+          type: query
+          disabled: true
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/admin/users"
+      method: GET
+      params:
+        - name: role
+          value: client
+          type: query
+          disabled: true
+        - name: role
+          value: intervenant
+          type: query
+          disabled: true
+        - name: role
+          value: responsable
+          type: query
+          disabled: true
+        - name: role
+          value: administrateur
+          type: query
+          disabled: true
+        - name: status
+          value: actif
+          type: query
+          disabled: true
+        - name: status
+          value: en_attente
+          type: query
+          disabled: true
+        - name: status
+          value: rejete
+          type: query
+          disabled: true
+        - name: status
+          value: restreint
+          type: query
+          disabled: true
+        - name: status
+          value: suspendu
+          type: query
+          disabled: true
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }

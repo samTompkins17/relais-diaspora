@@ -9,7 +9,7 @@ erDiagram
         bigint id PK
         bigint mission_id FK
         int montant_xof
-        varchar etat
+        varchar etat "initie | attente_fonds | echec | sequestre | attente_confirmation | versement_envoye | cloture | litige | rembourse (DDD)"
         varchar cle_idempotence UK
         varchar ref_prestataire
         timestamp delai_litige_at
@@ -29,9 +29,9 @@ erDiagram
         bigint payment_id FK
         bigint ouvert_par FK
         text motif
-        varchar etat
+        varchar etat "ouvert | tranche (DDD)"
         bigint decide_par FK
-        varchar decision
+        varchar decision "versement | remboursement (DDD)"
         timestamp decide_at
     }
     webhook_events {
@@ -65,8 +65,8 @@ erDiagram
 
 %% Cardinalités Merise : (min,max) côté entité liée ; (min,max) côté entité de départ.
 %% Valeurs admises : (0,0), (0,1), (1,1), (0,N), (1,N). (1,0) est incohérent en min/max.
-%% payments.etat : initie | attente_fonds | echec | sequestre | attente_confirmation | versement_envoye | cloture | litige | rembourse
 %% Aucun versement automatique : sans confirmation du client, le paiement reste en attente. Un nouvel essai après echec crée un nouveau paiement.
+%% disputes.etat : ouvert | tranche ; décision : versement | remboursement. Un litige est refusé après le délai de 72 h.
 %% Reçu généré à la volée (pas de table). Journal d'audit admin (transversal) : non modélisé, à décider.
 %% Règles hors schéma : client de la mission = requests.client_id ; intervenant = offers.intervenant_id (via missions.offer_id).
 %% Un seul paiement par mission sauf type construction (un paiement par jalon) : trigger ou contrainte applicative.

@@ -1,0 +1,187 @@
+info:
+  name: Lister les avis d'un intervenant
+  type: http
+  seq: 1
+  tags:
+    - Intervenants
+
+http:
+  method: GET
+  url: "{{baseUrl}}/intervenants/:id/reviews"
+  params:
+    - name: id
+      value: "1"
+      type: path
+    - name: page
+      value: "1"
+      type: query
+    - name: per_page
+      value: "1"
+      type: query
+      description: |
+        Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+        documents du projet ne définissent pas de plafond ni de valeur par défaut.
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Avis paginés et statistiques globales de l'intervenant
+    request:
+      url: "{{baseUrl}}/intervenants/:id/reviews"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "data": [
+              {
+                "id": 0,
+                "mission_id": 0,
+                "author_id": 0,
+                "author_pseudonym": "",
+                "intervenant_id": 0,
+                "rating": 0,
+                "comment": "",
+                "created_at": ""
+              }
+            ],
+            "meta": {
+              "current_page": 0,
+              "last_page": 0,
+              "per_page": 0,
+              "total": 0
+            },
+            "summary": {
+              "average_rating": "",
+              "review_count": 0
+            }
+          }
+  - name: 401 Response
+    description: Authentification requise ou jeton/signature invalide
+    request:
+      url: "{{baseUrl}}/intervenants/:id/reviews"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 403 Response
+    description: Accès interdit selon le rôle ou la ressource
+    request:
+      url: "{{baseUrl}}/intervenants/:id/reviews"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+  - name: 404 Response
+    description: Ressource introuvable
+    request:
+      url: "{{baseUrl}}/intervenants/:id/reviews"
+      method: GET
+      params:
+        - name: id
+          value: "1"
+          type: path
+        - name: page
+          value: "1"
+          type: query
+        - name: per_page
+          value: "1"
+          type: query
+          description: |
+            Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
+            documents du projet ne définissent pas de plafond ni de valeur par défaut.
+          disabled: true
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "",
+            "errors": {}
+          }
+
+docs: |
+  `id` correspond à `IntervenantProfile.user_id`. Les avis sont associés à
+  l'intervenant via l'offre liée à la mission. Le résumé porte sur tous ses
+  avis, indépendamment de la page retournée.

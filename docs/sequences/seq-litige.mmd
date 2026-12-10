@@ -14,17 +14,18 @@ sequenceDiagram
     alt Délai dépassé
         API-->>C: Litige refusé, délai expiré
     else Dans le délai
-        API->>DB: INSERT disputes (ouvert_par), payments en litige, versement gelé
+        API->>DB: INSERT disputes (etat=ouvert); payments.etat = litige
+        Note over API,DB: Le DDD ne prévoit pas de pièce jointe dédiée; l'OpenAPI expose encore file_ids dans CreateDispute.
         API-->>R: Nouveau litige
         API-->>I: Litige ouvert sur la mission
         R->>API: Examiner les preuves
         API-->>R: mission_steps, files, messages, payments
         R->>API: Décider versement ou remboursement
-        API->>DB: Transaction - disputes.décision, décidé_par, décidé_at
+        API->>DB: Transaction - disputes.etat = tranche, décision, décide_par, décide_at
         alt Versement à l'intervenant
-            API->>DB: ledger_entries (sortie intervenant), payments versé
+            API->>DB: ledger_entries (sortie_intervenant), payments.etat = versement_envoye
         else Remboursement du client
-            API->>DB: ledger_entries (remboursement), payments remboursé
+            API->>DB: ledger_entries (remboursement), payments.etat = rembourse
         end
         API-->>C: Décision notifiée
         API-->>I: Décision notifiée

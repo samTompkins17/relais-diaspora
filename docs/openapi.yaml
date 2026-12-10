@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Relais Diaspora API
-  version: 1.2.0
+  version: 1.3.0
   description: |
     API REST de Relais Diaspora (monolithe modulaire API-first sous `/api/v1`).
     Application PWA permettant de publier des demandes (course, service, maison,
@@ -18,6 +18,8 @@ servers:
     description: Environnement local (via Nginx / Docker)
   - url: http://localhost:8000/api/v1
     description: Environnement local (serveur Artisan direct)
+  - url: http://localhost/mock
+    description: Mock Prism (via Nginx; chemins OpenAPI sans préfixe /api/v1)
 
 tags:
   - name: Authentification
@@ -215,7 +217,6 @@ paths:
                     - piece_identite
                     - preuve_etape
                     - recu_achat
-                    - preuve_litige
       responses:
         '201':
           description: Fichier enregistré
@@ -298,6 +299,14 @@ paths:
                     $ref: '#/components/schemas/Pagination'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Le rôle est client ou intervenant non actif.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
     post:
       tags: [Demandes]
@@ -371,7 +380,11 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: La demande n'est plus publiée ou possède déjà une offre. Les dates ou devis invalides renvoient 422.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
           $ref: '#/components/responses/ValidationError'
   /requests/{id}/cancel:
@@ -395,7 +408,11 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: La demande n'est plus publiée et ne peut plus être annulée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /requests/{id}/offers:
     parameters:
@@ -447,7 +464,11 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: Une offre existe déjà pour cet intervenant et cette demande, ou la demande n'accepte plus d'offres.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
           $ref: '#/components/responses/ValidationError'
 
@@ -477,7 +498,13 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: L'offre ou la demande ne peut plus être acceptée dans son état actuel.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /missions:
     get:
@@ -1275,10 +1302,13 @@ paths:
       summary: Recevoir une notification du simulateur de paiement
       description: |
         Endpoint serveur à serveur.
-        La signature (`X-Webhook-Signature`) est vérifiée avant traitement. Les
-        documents du projet ne définissent pas l'algorithme, l'encodage, le
-        contenu signé ni une fenêtre d'horodatage ; ces paramètres doivent être
-        convenus avec le prestataire avant l'implémentation.
+        La signature (`X-Webhook-Signature`) est vérifiée avant tout traitement :
+        HMAC-SHA256, en hexadécimal, calculé sur le corps brut de la requête avec
+        le secret partagé (`PSP_WEBHOOK_SECRET`) ; le préfixe `sha256=` est toléré.
+        L'horodatage `occurred_at` doit se situer à ±300 secondes de l'heure du
+        serveur. Une notification rejetée (signature ou horodatage) répond 401 et
+        est journalisée sous un identifiant technique `invalid:<uuid>` : elle ne
+        consomme jamais l'`event_id` d'un vrai événement.
         Le traitement est idempotent via `event_id` (verrou Redis + contrainte
         unique `webhook_events.event_id` en PostgreSQL).
       security: []
@@ -1286,7 +1316,7 @@ paths:
         - name: X-Webhook-Signature
           in: header
           required: true
-          description: Format fourni par le prestataire de paiement.
+          description: 'HMAC-SHA256 hexadécimal du corps brut (préfixe `sha256=` toléré).'
           schema:
             type: string
       requestBody:
@@ -1470,6 +1500,76 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /admin/audit-logs:
+    get:
+      tags: [Administration]
+      summary: Consulter le journal d'audit administrateur (administrateur)
+      description: Journal en ajout seul des actions d'administration (qui, quoi, avant, après, quand).
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Entrées du journal, de la plus récente à la plus ancienne
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminAuditLog'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /broadcasting/auth:
+    post:
+      tags: [Temps réel]
+      summary: Autoriser l'abonnement à un canal privé Reverb
+      description: |
+        Appelé par Laravel Echo avec le même jeton Bearer que le reste de l'API.
+        Canaux privés : `private-mission.{id}` (client et intervenant de la mission)
+        et `private-moderation` (responsables).
+        Événements diffusés (contenu identique aux ressources REST, jamais de
+        coordonnées personnelles) : `message.sent`, `mission.step`,
+        `payment.updated` (canal de la mission) et `alert.raised` (canal moderation).
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [socket_id, channel_name]
+              properties:
+                socket_id:
+                  type: string
+                channel_name:
+                  type: string
+      responses:
+        '200':
+          description: Signature d'abonnement
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  auth:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
 
   securitySchemes:
@@ -1490,14 +1590,36 @@ components:
       name: per_page
       in: query
       required: false
-      description: |
-        Nombre d'éléments demandé par page. La valeur minimale est 1 ; les
-        documents du projet ne définissent pas de plafond ni de valeur par défaut.
+      description: Nombre d'éléments demandés par page. Les valeurs hors plage sont rejetées par la validation Laravel.
       schema:
         type: integer
         minimum: 1
+        maximum: 100
+        default: 15
 
   schemas:
+
+    AdminAuditLog:
+      type: object
+      required: [id, admin_id, action, target, created_at]
+      properties:
+        id:
+          type: integer
+        admin_id:
+          type: integer
+        action:
+          type: string
+          examples: [user.update, setting.update]
+        target:
+          type: string
+          examples: ['user:12', 'setting:detection.mask_threshold']
+        before:
+          type: [object, 'null']
+        after:
+          type: [object, 'null']
+        created_at:
+          type: string
+          format: date-time
 
     UserRole:
       type: string
@@ -1569,17 +1691,22 @@ components:
 
     User:
       type: object
-      required: [id, pseudonym, role, status]
+      required: [id, role, pseudonyme, email, telephone, statut, consentement_at]
       properties:
         id:
           type: integer
-        pseudonym:
-          type: string
         role:
           $ref: '#/components/schemas/UserRole'
-        status:
+        pseudonyme:
+          type: string
+        email:
+          type: string
+          format: email
+        telephone:
+          type: string
+        statut:
           $ref: '#/components/schemas/UserStatus'
-        consent_at:
+        consentement_at:
           type: [string, 'null']
           format: date-time
 
@@ -2241,12 +2368,9 @@ components:
           minLength: 10
           maxLength: 2000
 
-        file_ids:
-          type: array
-          items:
-            type: integer
-            minimum: 1
-          description: Fichiers de type `preuve_litige` téléversés via `POST /files`.
+      description: |
+        Aucune pièce jointe propre au litige : le responsable examine les étapes,
+        fichiers de preuve, messages filtrés et le paiement de la mission.
     Dispute:
       type: object
       required: [id, payment_id, opened_by, reason, status]
@@ -2307,6 +2431,7 @@ components:
           type: integer
         type:
           type: string
+          enum: [contact_responsable, contournement, numero_fragmente, recidive, code_remise]
         detection_log_id:
           type: integer
         status:
@@ -2320,6 +2445,29 @@ components:
         handled_at:
           type: [string, 'null']
           format: date-time
+        detection:
+          type: object
+          description: Détection liée, pour examen par le responsable (pseudonyme uniquement).
+          properties:
+            user_id:
+              type: integer
+            pseudonym:
+              type: string
+            source:
+              type: string
+              enum: [chat, description, profil, code]
+            rules:
+              type: array
+              items:
+                type: string
+            score:
+              type: integer
+            decision:
+              type: string
+              enum: [autorise, masque]
+            created_at:
+              type: string
+              format: date-time
 
     AlertDecision:
       type: object
@@ -2367,8 +2515,10 @@ components:
       properties:
         message:
           type: string
+          description: Message généré par Laravel pour l'exception. Le texte varie selon le statut HTTP et la cause.
         errors:
           type: object
+          description: Présent pour les erreurs de validation (422), avec les erreurs regroupées par champ.
           additionalProperties:
             type: array
             items:

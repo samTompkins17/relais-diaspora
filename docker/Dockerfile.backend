@@ -4,6 +4,7 @@ FROM composer:2 AS composer_bin
 
 FROM php:8.4-fpm-alpine
 
+
 WORKDIR /var/www/html
 
 RUN apk add --no-cache \
@@ -51,6 +52,8 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
     && mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache \
     && composer dump-autoload --no-dev --optimize --no-scripts
+
+RUN apk update && apk upgrade --no-cache
 
 USER www-data
 

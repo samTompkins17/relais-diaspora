@@ -1,0 +1,6 @@
+info:
+  name: Messagerie
+  type: folder
+
+request:
+  auth: inherit

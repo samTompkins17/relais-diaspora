@@ -1,0 +1,6 @@
+info:
+  name: Appels
+  type: folder
+
+request:
+  auth: inherit

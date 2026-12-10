@@ -116,6 +116,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # Laravel boot + migrations can exceed the image's default health-check window.
+    healthcheck:
+      test: ["CMD-SHELL", "SCRIPT_NAME=/up SCRIPT_FILENAME=/var/www/html/public/index.php REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      start_period: 120s
+      retries: 5
     networks:
       - app
       - data
@@ -186,6 +193,8 @@ services:
   # ===========================================================================
   postgres:
     image: postgres:18-alpine
+    ports:
+      - "5432:5432"
     environment:
       POSTGRES_DB: ${DB_DATABASE:-relais_diaspora}
       POSTGRES_USER: ${DB_USERNAME:-postgres}
@@ -201,6 +210,22 @@ services:
       - data
     restart: unless-stopped
 
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    ports:
+      - "5050:8080"
+    environment:
+      PGADMIN_LISTEN_PORT: 8080
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-local-pgadmin-change-me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - data
+      - edge
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
@@ -213,6 +238,31 @@ services:
       retries: 5
     networks:
       - data
+    restart: unless-stopped
+
+  swagger:
+    image: swaggerapi/swagger-ui:v5.17.14
+    ports:
+      - "8081:8080"
+    environment:
+      BASE_URL: /docs
+      SWAGGER_JSON: /spec/openapi.yaml
+      PERSIST_AUTHORIZATION: "true"
+    volumes:
+      - ./docs/openapi.yaml:/spec/openapi.yaml:ro
+    networks: [app]
+    restart: unless-stopped
+
+  prism:
+    image: stoplight/prism:5
+    ports:
+      - "4010:4010"
+    command: mock -h 0.0.0.0 -p 4010 -m=false /spec/openapi.yaml
+    volumes:
+      - ./docs/openapi.yaml:/spec/openapi.yaml:ro
+    networks:
+      - app
+      - edge
     restart: unless-stopped
 
 networks:
