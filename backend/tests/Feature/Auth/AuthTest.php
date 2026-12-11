@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Redis;
 
 uses(RefreshDatabase::class);
 
@@ -53,6 +54,55 @@ it('connecte en deux étapes avec OTP', function () {
     // code à usage unique
     $this->postJson('/api/v1/auth/verify-otp', ['challenge_id' => $c, 'otp_code' => '123456'])
         ->assertUnauthorized();
+});
+
+it('utilise le code de démonstration configuré en environnement local', function () {
+    app()->instance('env', 'local');
+    config(['auth.demo_otp_code' => '482915']);
+
+    $this->postJson('/api/v1/auth/register', payload());
+    $challengeId = $this->postJson('/api/v1/auth/login', [
+        'email' => 'a@test.tg',
+        'password' => 'motdepasse1',
+    ])->assertStatus(202)->json('challenge_id');
+
+    $this->postJson('/api/v1/auth/verify-otp', [
+        'challenge_id' => $challengeId,
+        'otp_code' => '482915',
+    ])->assertOk();
+});
+
+it('permet aux comptes de démonstration du frontend de se connecter à l’API réelle', function () {
+    $this->seed(\Database\Seeders\DemoSeeder::class);
+
+    foreach (['ama@exemple.com', 'koffi@exemple.com', 'responsable@exemple.com', 'admin@exemple.com'] as $email) {
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $email,
+            'password' => 'demo1234',
+        ])->assertStatus(202);
+    }
+});
+
+it('renvoie un OTP sans redemander le mot de passe et limite les renvois', function () {
+    $this->postJson('/api/v1/auth/register', payload());
+    $challengeId = $this->postJson('/api/v1/auth/login', [
+        'email' => 'a@test.tg',
+        'password' => 'motdepasse1',
+    ])->assertStatus(202)->json('challenge_id');
+
+    $this->postJson('/api/v1/auth/resend-otp', ['challenge_id' => $challengeId])
+        ->assertStatus(429);
+
+    Redis::del("otp:login:resend:{$challengeId}");
+    $this->postJson('/api/v1/auth/resend-otp', ['challenge_id' => $challengeId])
+        ->assertStatus(202)
+        ->assertJsonPath('challenge_id', $challengeId);
+
+    $this->postJson('/api/v1/auth/resend-otp', ['challenge_id' => $challengeId])
+        ->assertStatus(429);
+
+    $this->postJson('/api/v1/auth/verify-otp', ['challenge_id' => $challengeId, 'otp_code' => '123456'])
+        ->assertOk();
 });
 
 it('exige un jeton pour me et le révoque au logout', function () {
