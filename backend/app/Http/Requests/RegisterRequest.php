@@ -19,7 +19,7 @@ class RegisterRequest extends FormRequest
             'pseudonym' => [
                 'required', 'string', 'min:2', 'max:80',
                 new NoContactDetails(),
-                Rule::unique('users', 'pseudonyme'),
+                Rule::unique('users', 'pseudonyme'),   // le pseudonyme identifie l'utilisateur : il est unique
             ],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['required', 'string', 'max:30'],

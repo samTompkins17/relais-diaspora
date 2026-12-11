@@ -114,6 +114,6 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
-    'demo_otp_code' => env('OTP_DEMO_CODE')
+    'demo_otp_code' => env('OTP_DEMO_CODE', '482915'),
 
 ];

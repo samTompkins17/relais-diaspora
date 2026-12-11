@@ -6,6 +6,7 @@ use App\Application\Identity\AuthService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
+use App\Http\Requests\ResendLoginOtpRequest;
 use App\Http\Requests\VerifyLoginOtpRequest;
 use App\Http\Resources\UserResource;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +29,11 @@ final class AuthController extends Controller
     public function login(LoginRequest $r): JsonResponse
     {
         return response()->json($this->auth->startLogin($r->email, $r->password), 202);
+    }
+
+    public function resendOtp(ResendLoginOtpRequest $r): JsonResponse
+    {
+        return response()->json($this->auth->resendLoginOtp($r->challenge_id), 202);
     }
 
     public function verifyOtp(VerifyLoginOtpRequest $r): JsonResponse

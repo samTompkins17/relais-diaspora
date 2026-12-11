@@ -18,6 +18,8 @@ final class AuthService
 
     private const OTP_MAX_ATTEMPTS = 3; // Nombre maximum de tentatives pour vérifier le code OTP
 
+    private const OTP_RESEND_COOLDOWN = 30;
+
     public function register(array $userData): array
     {
         $user = User::create([
@@ -40,7 +42,7 @@ final class AuthService
             abort(401, 'Identifiants invalides');
         }
 
-        $code = app()->environment('testing') ? '123456' : (string) random_int(100000, 999999);
+        $code = $this->generateOtpCode();
         $challengeId = (string) Str::uuid();
         $key = "otp:login:{$challengeId}";
 
@@ -50,8 +52,37 @@ final class AuthService
             'attempts' => 0,
         ]);
         Redis::expire($key, self::OTP_TTL);
+        Redis::set("otp:login:resend:{$challengeId}", 1, 'EX', self::OTP_RESEND_COOLDOWN);
 
         Log::info("Code OTP pour l'utilisateur {$user->id}: {$code}");
+
+        return [
+            'challenge_id' => $challengeId,
+            'expires_at' => now()->addSeconds(self::OTP_TTL)->toIso8601String(),
+        ];
+    }
+
+    public function resendLoginOtp(string $challengeId): array
+    {
+        $key = "otp:login:{$challengeId}";
+        $data = Redis::hgetall($key);
+
+        if (! $data) {
+            abort(401, 'Code expiré ou invalide.');
+        }
+
+        if (! Redis::set("otp:login:resend:{$challengeId}", 1, 'EX', self::OTP_RESEND_COOLDOWN, 'NX')) {
+            abort(429, 'Veuillez patienter avant de demander un nouveau code.');
+        }
+
+        $code = $this->generateOtpCode();
+        Redis::hmset($key, [
+            'code_hash' => hash_hmac('sha256', $code, config('app.key')),
+            'attempts' => 0,
+        ]);
+        Redis::expire($key, self::OTP_TTL);
+
+        Log::info("Code OTP renvoyé pour l'utilisateur {$data['user_id']}: {$code}");
 
         return [
             'challenge_id' => $challengeId,
@@ -70,6 +101,7 @@ final class AuthService
 
         if (Redis::hincrby($key, 'attempts', 1) > self::OTP_MAX_ATTEMPTS) {
             Redis::del($key);
+            Redis::del("otp:login:resend:{$challengeId}");
             abort(429, 'Trop de tentatives.');
         }
 
@@ -79,8 +111,22 @@ final class AuthService
         }
 
         Redis::del($key);
+        Redis::del("otp:login:resend:{$challengeId}");
         $user = User::findOrFail($data['user_id']);
 
         return [$user, $user->createToken('web')->plainTextToken];
+    }
+
+    private function generateOtpCode(): string
+    {
+        if (app()->environment('testing')) {
+            return '123456';
+        }
+
+        if (app()->environment('local')) {
+            return (string) config('auth.demo_otp_code', '482915');
+        }
+
+        return (string) random_int(100000, 999999);
     }
 }
