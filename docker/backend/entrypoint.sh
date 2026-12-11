@@ -27,6 +27,9 @@ php artisan package:discover --ansi --no-interaction >/dev/null 2>&1 || true
 
 if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
     php artisan migrate --force --no-interaction
+    if [ "${APP_ENV:-local}" = "local" ]; then
+        php artisan db:seed --force --no-interaction
+    fi
 fi
 
 exec "$@"
