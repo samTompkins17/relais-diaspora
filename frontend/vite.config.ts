@@ -7,7 +7,7 @@ export default defineConfig({
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
   server: {
     port: 5173,
-    proxy: { '/api': { target: process.env.VITE_API_PROXY ?? 'http://localhost', changeOrigin: true } },
+    proxy: { '/api': { target: process.env.VITE_API_PROXY ?? 'http://127.0.0.1:8000', changeOrigin: true } },
   },
   plugins: [
     react(),
@@ -35,6 +35,7 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['**/call-*.js'],
         runtimeCaching: [
           {
             // Missions, étapes, reçus : consultables sans réseau (F14)

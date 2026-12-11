@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, ChevronRight, Hourglass, MessageCircle, ShieldCheck, Lock, Camera } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Hourglass, MessageCircle, ShieldCheck, Lock } from 'lucide-react';
 import { Api, ApiError } from '@/api/client';
 import type { MissionDetail } from '@/api/types';
 import { fcfa, hoursLeft, timeAgo } from '@/lib/format';
@@ -109,7 +109,9 @@ export function PaymentPage() {
   const [paymentId, setPaymentId] = useState<number>();
   const [code, setCode] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const started = useRef(false);
-  const demo = import.meta.env.VITE_DEMO_OTP as string | undefined;
+  const demo = (import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'local')
+    ? import.meta.env.VITE_DEMO_OTP as string | undefined
+    : undefined;
   const offer = useQuery({ queryKey: ['offers', mission?.request_id], queryFn: () => Api.offers(mission!.request_id), enabled: !!mission });
   const my = offer.data?.data.find((o) => o.id === mission?.offer_id);
 
@@ -192,14 +194,12 @@ export function ReceptionPage() {
 export function OpenDisputePage({ who = 'client' }: { who?: 'client' | 'intervenant' }) {
   const id = Number(useParams().id); const nav = useNavigate(); const qc = useQueryClient();
   const { mission } = useMission(id);
-  const [reason, setReason] = useState(''); const [fileIds, setFileIds] = useState<number[]>([]); const [err, setErr] = useState(''); const [up, setUp] = useState(false);
-  const m = useMutation({ mutationFn: () => Api.openDispute(mission!.payment!.id, { reason: reason.trim(), file_ids: fileIds }), onSuccess: async () => { await qc.invalidateQueries(); nav(who === 'client' ? `/missions/${id}` : `/i/missions/${id}/versement`, { replace: true }); } });
-  const addFile = async (f?: File) => { if (!f) return; setUp(true); try { const o = await Api.uploadFile(f, 'preuve_litige'); setFileIds((x) => [...x, o.id]); } catch (e) { setErr(e instanceof ApiError ? e.friendly : 'Envoi du fichier impossible.'); } finally { setUp(false); } };
+  const [reason, setReason] = useState(''); const [err, setErr] = useState('');
+  const m = useMutation({ mutationFn: () => Api.openDispute(mission!.payment!.id, { reason: reason.trim() }), onSuccess: async () => { await qc.invalidateQueries(); nav(who === 'client' ? `/missions/${id}` : `/i/missions/${id}/versement`, { replace: true }); } });
   return (
     <Screen title="Ouvrir un litige" footer={<Button onClick={() => (reason.trim().length < 10 ? setErr('Expliquez le problème en quelques mots (10 caractères minimum).') : m.mutate())} loading={m.isPending}>Envoyer le litige</Button>}>
       <p className="px-1 text-[15px] text-muted">Un responsable examinera les preuves de la mission, les messages et le paiement bloqué, puis décidera du versement ou du remboursement.</p>
       <Area label="Motif du litige" value={reason} onChange={(e) => { setReason(e.target.value); setErr(''); }} placeholder="L’huile livrée n’est pas la marque demandée." />
-      <label className="btn-secondary mt-4 cursor-pointer"><Camera size={20} aria-hidden />{up ? 'Envoi…' : fileIds.length ? `${fileIds.length} photo(s) ajoutée(s) · en ajouter` : 'Ajouter une photo (facultatif)'}<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(e) => addFile(e.target.files?.[0])} /></label>
       <ErrorNote>{err || (m.error instanceof ApiError ? m.error.friendly : '')}</ErrorNote>
     </Screen>
   );

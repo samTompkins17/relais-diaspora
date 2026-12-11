@@ -19,6 +19,44 @@ export class ApiError extends Error {
 
 export interface ReqOpts { body?: unknown; query?: Record<string, string | number | undefined>; headers?: Record<string, string>; form?: FormData }
 
+type UserPayload = {
+  id: number;
+  role: T.UserRole;
+  pseudonym?: string;
+  pseudonyme?: string;
+  status?: T.UserStatus;
+  statut?: T.UserStatus;
+  consent_at?: string | null;
+  consentement_at?: string | null;
+  email?: string;
+  phone?: string;
+  telephone?: string;
+};
+
+function isEnvelope<T>(value: T | { data: T }): value is { data: T } {
+  return typeof value === 'object' && value !== null && 'data' in value;
+}
+
+export function normalizeUser(value: UserPayload | { data: UserPayload }): T.User {
+  const raw = isEnvelope(value) ? value.data : value;
+  const pseudonym = raw.pseudonym ?? raw.pseudonyme;
+  const status = raw.status ?? raw.statut;
+  if (!pseudonym || !status) throw new ApiError(502, 'Réponse utilisateur invalide.');
+  return {
+    id: raw.id,
+    role: raw.role,
+    pseudonym,
+    status,
+    consent_at: raw.consent_at ?? raw.consentement_at,
+    email: raw.email,
+    phone: raw.phone ?? raw.telephone,
+  };
+}
+
+function normalizeAuthResponse(value: { user: UserPayload; token: string; token_type: string }): T.AuthResponse {
+  return { ...value, user: normalizeUser(value.user) };
+}
+
 export async function api<R = unknown>(method: string, path: string, opts: ReqOpts = {}): Promise<R> {
   if (USE_MOCK) return mockRequest(method, path, opts) as Promise<R>;
   const qs = opts.query ? '?' + new URLSearchParams(Object.entries(opts.query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) : '';
@@ -53,13 +91,24 @@ export const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now
 
 // Fonctions typées par endpoint
 export const Api = {
-  register: (b: { pseudonym: string; email: string; phone: string; password: string; role: 'client' | 'intervenant'; consent: boolean }) => api<T.AuthResponse>('POST', '/auth/register', { body: b }),
+  register: async (b: { pseudonym: string; email: string; phone: string; password: string; role: 'client' | 'intervenant'; consent: boolean }) => normalizeAuthResponse(await api<{ user: UserPayload; token: string; token_type: string }>('POST', '/auth/register', { body: b })),
   login: (b: { email: string; password: string }) => api<T.OtpChallenge>('POST', '/auth/login', { body: b }),
-  verifyLoginOtp: (b: { challenge_id: string; otp_code: string }) => api<T.AuthResponse>('POST', '/auth/verify-otp', { body: b }),
+  resendLoginOtp: (challenge_id: string) => api<T.OtpChallenge>('POST', '/auth/resend-otp', { body: { challenge_id } }),
+  verifyLoginOtp: async (b: { challenge_id: string; otp_code: string }) => normalizeAuthResponse(await api<{ user: UserPayload; token: string; token_type: string }>('POST', '/auth/verify-otp', { body: b })),
   logout: () => api<void>('POST', '/auth/logout'),
-  me: () => api<T.User>('GET', '/auth/me'),
+  me: async () => normalizeUser(await api<UserPayload | { data: UserPayload }>('GET', '/auth/me')),
   submitDocument: (b: { specialty_type: T.SpecialtyType; file_id: number }) => api<T.IntervenantProfile>('POST', '/intervenants/verification-document', { body: b }),
-  intervenantReviews: (id: number) => api<{ data: T.Review[]; summary?: { average?: number; count?: number; completed_missions?: number } }>('GET', `/intervenants/${id}/reviews`),
+  intervenantReviews: async (id: number) => {
+    const result = await api<{ data: T.Review[]; summary?: { average?: number; count?: number; average_rating?: number | null; review_count?: number; completed_missions?: number } }>('GET', `/intervenants/${id}/reviews`);
+    return {
+      ...result,
+      summary: result.summary && {
+        average: result.summary.average ?? result.summary.average_rating ?? undefined,
+        count: result.summary.count ?? result.summary.review_count,
+        completed_missions: result.summary.completed_missions,
+      },
+    };
+  },
   uploadFile: (file: File, type: T.FileObject['type']) => { const f = new FormData(); f.append('file', file); f.append('type', type); return api<T.FileObject>('POST', '/files', { form: f }); },
   requests: (q?: { type?: string; status?: string }) => api<T.Page<T.RequestDto>>('GET', '/requests', { query: { ...q, per_page: 50 } }),
   request: (id: number) => api<T.RequestDto>('GET', `/requests/${id}`),
@@ -84,7 +133,7 @@ export const Api = {
   confirmClient: (id: number) => api<T.Payment>('POST', `/payments/${id}/confirm-client`),
   confirmIntervenant: (id: number) => api<T.Payment>('POST', `/payments/${id}/confirm-intervenant`),
   receipt: (id: number) => api<T.PaymentReceipt>('GET', `/payments/${id}/receipt`),
-  openDispute: (paymentId: number, b: { reason: string; file_ids?: number[] }) => api<T.Dispute>('POST', `/payments/${paymentId}/disputes`, { body: b }),
+  openDispute: (paymentId: number, b: { reason: string }) => api<T.Dispute>('POST', `/payments/${paymentId}/disputes`, { body: b }),
   disputes: (status?: string) => api<T.Page<T.Dispute>>('GET', '/disputes', { query: { status, per_page: 50 } }),
   dispute: (id: number) => api<T.DisputeDetail>('GET', `/disputes/${id}`),
   resolveDispute: (id: number, decision: 'versement' | 'remboursement') => api<T.Dispute>('POST', `/disputes/${id}/resolve`, { body: { decision } }),
@@ -92,8 +141,11 @@ export const Api = {
   decideIntervenant: (id: number, b: { decision: 'approve' | 'reject'; reason?: string }) => api<T.IntervenantProfile>('POST', `/moderation/intervenants/${id}/decision`, { body: b }),
   alerts: (status?: string) => api<T.Page<T.Alert>>('GET', '/moderation/alerts', { query: { status, per_page: 50 } }),
   decideAlert: (id: number, decision: 'ignorer' | 'avertir' | 'restreindre') => api<T.Alert>('POST', `/moderation/alerts/${id}/decision`, { body: { decision } }),
-  adminUsers: (q?: { role?: string; status?: string }) => api<T.Page<T.User>>('GET', '/admin/users', { query: { ...q, per_page: 100 } }),
-  updateUser: (id: number, b: { role?: T.UserRole; status?: T.UserStatus }) => api<T.User>('PATCH', `/admin/users/${id}`, { body: b }),
+  adminUsers: async (q?: { role?: string; status?: string }) => {
+    const result = await api<T.Page<UserPayload>>('GET', '/admin/users', { query: { ...q, per_page: 100 } });
+    return { ...result, data: result.data.map((user) => normalizeUser(user)) };
+  },
+  updateUser: async (id: number, b: { role?: T.UserRole; status?: T.UserStatus }) => normalizeUser(await api<UserPayload | { data: UserPayload }>('PATCH', `/admin/users/${id}`, { body: b })),
   settings: () => api<{ data: T.Setting[] }>('GET', '/admin/settings'),
   updateSetting: (b: T.Setting) => api<T.Setting>('PATCH', '/admin/settings', { body: b }),
 };

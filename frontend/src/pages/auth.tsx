@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link, Navigate } from 'react-router-dom';
 import { Lock, ShieldCheck } from 'lucide-react';
-import { Api, ApiError, USE_MOCK } from '@/api/client';
+import { Api, ApiError } from '@/api/client';
 import { useAuth, homePath } from '@/lib/auth';
 import { isEmail, mmss } from '@/lib/format';
 import { Button, ErrorNote, Field, OtpBoxes, Screen, Segmented, FooterStack } from '@/ui';
 
-// Identifiants conservés en mémoire uniquement (jamais persistés) pour « Renvoyer le code ».
-let pendingCreds: { email: string; password: string } | null = null;
+const OTP_RESEND_COOLDOWN = 30;
 const DEMO_PASSWORD = 'demo1234';
 const DEMO_ACCOUNTS = [
   { label: 'Client', email: 'ama@exemple.com' },
@@ -29,7 +28,6 @@ export function LoginPage() {
     setBusy(true);
     try {
       const ch = await Api.login({ email, password });
-      pendingCreds = { email, password };
       nav('/otp', { state: { challenge: ch, mode: 'connexion' } });
     } catch (e) { setErr(e instanceof ApiError ? e.friendly : 'Connexion impossible.'); } finally { setBusy(false); }
   };
@@ -50,13 +48,13 @@ export function LoginPage() {
         </div>
         <Segmented value="connexion" onChange={() => nav('/inscription')} options={[{ value: 'connexion', label: 'Connexion' }, { value: 'inscription', label: 'Créer un compte' }]} />
         <form onSubmit={submit} noValidate>
-        <Field label="E-mail" type="email" autoComplete="email" placeholder="vous@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Field label="Mot de passe" type="password" autoComplete="current-password" placeholder="Votre mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Field label="E-mail" name="email" type="email" autoComplete="email" placeholder="vous@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label="Mot de passe" name="password" type="password" autoComplete="current-password" placeholder="Votre mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
         <ErrorNote>{err}</ErrorNote>
         <Button type="submit" loading={busy} className="mt-5">Se connecter</Button>
         </form>
         <p className="mt-4 text-center text-[13px] text-muted">Pas de compte ? <Link to="/inscription" className="font-semibold text-navy underline">Créer un compte</Link></p>
-        {USE_MOCK && (
+        {(import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'local') && (
           <details open className="mt-4 rounded-card border border-line bg-white px-3.5 py-3 text-[13px] text-navy">
             <summary className="cursor-pointer font-semibold">Comptes de démonstration</summary>
             <p className="mt-2 text-[12px] leading-snug text-muted">
@@ -95,7 +93,6 @@ export function RegisterPage() {
     try {
       await Api.register({ ...f, pseudonym: f.pseudonym.trim(), role, consent });
       const ch = await Api.login({ email: f.email, password: f.password });
-      pendingCreds = { email: f.email, password: f.password };
       nav('/otp', { state: { challenge: ch, mode: 'inscription' } });
     } catch (e) { setErr(e instanceof ApiError ? e.friendly : 'Création impossible.'); } finally { setBusy(false); }
   };
@@ -108,12 +105,12 @@ export function RegisterPage() {
       <form onSubmit={submit} noValidate id="register" className="pb-6">
         <span className="label !mt-0">Je suis</span>
         <Segmented value={role} onChange={(v) => setRole(v as 'client' | 'intervenant')} options={[{ value: 'client', label: 'Client' }, { value: 'intervenant', label: 'Intervenant' }]} />
-        <Field label="Pseudonyme" placeholder="Ex. Ama" autoComplete="nickname" value={f.pseudonym} onChange={up('pseudonym')} hint="Affiché aux autres utilisateurs à la place de votre identité." />
-        <Field label="E-mail" type="email" autoComplete="email" placeholder="vous@exemple.com" value={f.email} onChange={up('email')} />
-        <Field label="Téléphone" type="tel" autoComplete="tel" placeholder="+228 90 00 00 00" value={f.phone} onChange={up('phone')} hint="Jamais montré aux autres utilisateurs." />
-        <Field label="Mot de passe" type="password" autoComplete="new-password" placeholder="Choisissez un mot de passe" value={f.password} onChange={up('password')} />
+        <Field label="Pseudonyme" name="pseudonym" placeholder="Ex. Ama" autoComplete="nickname" value={f.pseudonym} onChange={up('pseudonym')} hint="Affiché aux autres utilisateurs à la place de votre identité." />
+        <Field label="E-mail" name="email" type="email" autoComplete="email" placeholder="vous@exemple.com" value={f.email} onChange={up('email')} />
+        <Field label="Téléphone" name="phone" type="tel" autoComplete="tel" placeholder="+228 90 00 00 00" value={f.phone} onChange={up('phone')} hint="Jamais montré aux autres utilisateurs." />
+        <Field label="Mot de passe" name="password" type="password" autoComplete="new-password" placeholder="Choisissez un mot de passe" value={f.password} onChange={up('password')} />
         <label className="mt-5 flex items-start gap-3 text-[16px] leading-snug text-ink">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-navy" />
+          <input id="register-consent" name="consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-navy" />
           J’accepte les conditions d’utilisation et le traitement de mes données.
         </label>
         <ErrorNote>{err}</ErrorNote>
@@ -132,10 +129,13 @@ export function OtpPage() {
   const [tries, setTries] = useState(0);
   const [msg, setMsg] = useState<{ kind: 'bad' | 'expired' | 'locked' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [left, setLeft] = useState(42);
+  const [resending, setResending] = useState(false);
+  const [left, setLeft] = useState(OTP_RESEND_COOLDOWN);
   const [expired, setExpired] = useState(false);
   const mode = state?.mode ?? 'connexion';
-  const demo = import.meta.env.VITE_DEMO_OTP as string | undefined;
+  const demo = (import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'local')
+    ? import.meta.env.VITE_DEMO_OTP as string | undefined
+    : undefined;
 
   useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((l) => l - 1), 1000); return () => clearTimeout(t); }, [left]);
   useEffect(() => {
@@ -149,17 +149,22 @@ export function OtpPage() {
   if (!challenge) return <Navigate to="/connexion" replace />;
   const locked = msg?.kind === 'locked';
   const resend = async () => {
-    if (!pendingCreds) return nav('/connexion');
+    if (resending) return;
+    setResending(true);
     try {
-      setChallenge(await Api.login(pendingCreds)); setExpired(false); setMsg(null); setCode(''); setTries(0); setLeft(42);
-    } catch (e) { setMsg({ kind: 'error', text: e instanceof ApiError ? e.friendly : 'Envoi impossible.' }); }
+      setChallenge(await Api.resendLoginOtp(challenge.challenge_id)); setExpired(false); setMsg(null); setCode(''); setTries(0); setLeft(OTP_RESEND_COOLDOWN);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 429) setLeft(OTP_RESEND_COOLDOWN);
+      setMsg({ kind: 'error', text: e instanceof ApiError ? e.friendly : 'Envoi impossible.' });
+    }
+    finally { setResending(false); }
   };
   const verify = async () => {
     if (expired) return resend();
     setBusy(true);
     try {
       const r = await Api.verifyLoginOtp({ challenge_id: challenge.challenge_id, otp_code: code });
-      pendingCreds = null; signIn(r.token, r.user); nav(homePath(r.user), { replace: true });
+      signIn(r.token, r.user); nav(homePath(r.user), { replace: true });
     } catch (e) {
       const n = tries + 1; setTries(n); setCode('');
       if (e instanceof ApiError && e.status === 429) setMsg({ kind: 'locked', text: 'Trop d’essais. Saisie bloquée temporairement.' });
@@ -170,7 +175,7 @@ export function OtpPage() {
   };
   return (
     <Screen back="/connexion" bell={false} footer={
-      <Button onClick={verify} loading={busy} disabled={!expired && (code.length < 6 || locked)} variant="primary">{expired ? 'Renvoyer le code' : 'Vérifier le code'}</Button>}>
+      <Button onClick={verify} loading={busy || (expired && resending)} disabled={resending || (!expired && (code.length < 6 || locked))} variant="primary">{expired ? 'Renvoyer le code' : 'Vérifier le code'}</Button>}>
       <h1 className="h1 px-1">{mode === 'inscription' ? 'Confirmez votre inscription' : 'Confirmez votre connexion'}</h1>
       <p className="mt-2 px-1 text-[16px] leading-snug text-muted">
         Saisissez le code à 6 chiffres.
@@ -183,9 +188,9 @@ export function OtpPage() {
         </div>
       ) : <ErrorNote>{msg?.text}</ErrorNote>}
       {(!msg || msg.kind === 'error') && (
-        <p className="note mt-4 text-center">{left > 0 ? `Rien reçu ? Renvoyer le code dans ${mmss(left)}` : <button className="font-semibold text-navy underline" onClick={resend}>Renvoyer le code</button>}</p>
+        <p className="note mt-4 text-center">{left > 0 ? `Rien reçu ? Renvoyer le code dans ${mmss(left)}` : <button className="font-semibold text-navy underline" disabled={resending} onClick={resend}>Renvoyer le code</button>}</p>
       )}
-      {(msg?.kind === 'locked') && <FooterStack><button className="btn-link mt-4" onClick={resend}>Renvoyer le code</button></FooterStack>}
+      {(msg?.kind === 'locked') && <FooterStack>{left > 0 ? <p className="note mt-4 text-center">Renvoyer le code dans {mmss(left)}</p> : <button className="btn-link mt-4" disabled={resending} onClick={resend}>Renvoyer le code</button>}</FooterStack>}
     </Screen>
   );
 }

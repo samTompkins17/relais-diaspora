@@ -162,6 +162,10 @@ on('POST', '/auth/login', ({ body }) => {
   const c = `ch-${id()}`; challenges.set(c, u.id);
   return { challenge_id: c, expires_at: new Date(Date.now() + 300000).toISOString() };
 });
+on('POST', '/auth/resend-otp', ({ body }) => {
+  if (!challenges.has(body.challenge_id)) fail(401, 'Code expiré.');
+  return { challenge_id: body.challenge_id, expires_at: new Date(Date.now() + 300000).toISOString() };
+});
 on('POST', '/auth/verify-otp', ({ body }) => {
   const uid = challenges.get(body.challenge_id) ?? fail(422, 'Code expiré.');
   if (body.otp_code !== OTP) fail(422, 'Code incorrect.');

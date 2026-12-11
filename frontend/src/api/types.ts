@@ -9,14 +9,14 @@ export type PaymentStatus =
   | 'initie' | 'attente_fonds' | 'echec' | 'sequestre' | 'versement_envoye'
   | 'attente_confirmation' | 'cloture' | 'litige' | 'rembourse';
 
-export interface User { id: number; pseudonym: string; role: UserRole; status: UserStatus; consent_at?: string | null }
+export interface User { id: number; pseudonym: string; role: UserRole; status: UserStatus; consent_at?: string | null; email?: string; phone?: string }
 export interface AuthResponse { user: User; token: string; token_type: string }
 export interface OtpChallenge { challenge_id: string; expires_at: string }
 export interface IntervenantProfile {
   user_id: number; pseudonym?: string; specialty_type: SpecialtyType; document_file_id: number | null;
   status: 'en_attente' | 'valide' | 'rejete'; rejection_reason: string | null; validated_by?: number | null; validated_at?: string | null;
 }
-export interface FileObject { id: number; type: 'piece_identite' | 'preuve_etape' | 'recu_achat' | 'preuve_litige'; mime: string; size: number; created_at: string }
+export interface FileObject { id: number; type: 'piece_identite' | 'preuve_etape' | 'recu_achat'; mime: string; size: number; created_at: string }
 export interface RequestItem { label: string; quantity: number }
 export interface Milestone {
   id: number; request_id: number; label: string; amount: number; position: number;
@@ -55,7 +55,11 @@ export interface DisputeDetail extends Dispute { payment: Payment; mission_steps
 export interface Alert {
   id: number; type: string; detection_log_id: number; status: 'ouverte' | 'traitee'; handled_by?: number | null;
   decision?: 'ignorer' | 'avertir' | 'restreindre' | null; handled_at?: string | null;
-  // Champs d'affichage facultatifs (non garantis par le contrat v1.2.0)
+  detection?: {
+    user_id: number; pseudonym: string; source: 'chat' | 'description' | 'profil' | 'code';
+    rules: string[]; score: number; decision: 'autorise' | 'masque'; created_at: string;
+  } | null;
+  // Champs du serveur mock, conservés pour compatibilité pendant la transition.
   source?: string; score?: number;
 }
 export interface Setting { key: string; value: string }

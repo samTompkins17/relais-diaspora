@@ -17,7 +17,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [user, setUser] = useState<User | null>(() => (tokenStore.get() ? read<User>(USER_KEY) : null));
   const [profile, setProfileState] = useState<IntervenantProfile | null>(() => read<IntervenantProfile>(PROFILE_KEY));
-  const [loading, setLoading] = useState(!!tokenStore.get());
+  const [loading, setLoading] = useState(() => !!tokenStore.get() && !read<User>(USER_KEY));
 
   const signIn = useCallback((token: string, u: User) => { tokenStore.set(token); localStorage.setItem(USER_KEY, JSON.stringify(u)); setUser(u); }, []);
   const clear = useCallback(() => { tokenStore.clear(); localStorage.removeItem(USER_KEY); localStorage.removeItem(PROFILE_KEY); setUser(null); setProfileState(null); qc.clear(); }, [qc]);

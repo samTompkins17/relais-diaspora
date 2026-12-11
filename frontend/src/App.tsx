@@ -1,15 +1,52 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { useAuth, homePath } from '@/lib/auth';
 import type { UserRole } from '@/api/types';
 import { Loading } from '@/ui';
-import { LoginPage, OtpPage, RegisterPage } from '@/pages/auth';
-import { HomePage, OfferProfilePage, OffersPage, RecapPage, RequestFormPage, RequestsPage } from '@/pages/client';
-import { DeliveryCodePage, MissionPage, OpenDisputePage, PaymentFailedPage, PaymentPage, ReceiptPage, ReceptionPage, ReviewPage } from '@/pages/mission';
-import { CallPage, ChatPage, ChatPrivacyPage, MessagesPage } from '@/pages/chat';
-import { InfoPage, NotificationsPage, OfflinePage, ProfilePage } from '@/pages/misc';
-import { AccountStatusPage, BecomeIntervenantPage, DeliverCodePage, IntervenantMissionPage, IntervenantRequestsPage, MakeOfferPage, MyOffersPage } from '@/pages/intervenant';
-import { AdminHomePage, AdminRolePage, AdminSettingsPage, AdminUsersPage, AlertDetailPage, AlertsPage, DisputeDetailPage, DisputesPage, ModIntervenantsPage, ModValidationPage, StaffHomePage } from '@/pages/staff';
+
+const LoginPage = lazy(() => import('@/pages/auth').then((m) => ({ default: m.LoginPage })));
+const OtpPage = lazy(() => import('@/pages/auth').then((m) => ({ default: m.OtpPage })));
+const RegisterPage = lazy(() => import('@/pages/auth').then((m) => ({ default: m.RegisterPage })));
+const HomePage = lazy(() => import('@/pages/client').then((m) => ({ default: m.HomePage })));
+const OfferProfilePage = lazy(() => import('@/pages/client').then((m) => ({ default: m.OfferProfilePage })));
+const OffersPage = lazy(() => import('@/pages/client').then((m) => ({ default: m.OffersPage })));
+const RecapPage = lazy(() => import('@/pages/client').then((m) => ({ default: m.RecapPage })));
+const RequestFormPage = lazy(() => import('@/pages/client').then((m) => ({ default: m.RequestFormPage })));
+const RequestsPage = lazy(() => import('@/pages/client').then((m) => ({ default: m.RequestsPage })));
+const DeliveryCodePage = lazy(() => import('@/pages/mission').then((m) => ({ default: m.DeliveryCodePage })));
+const MissionPage = lazy(() => import('@/pages/mission').then((m) => ({ default: m.MissionPage })));
+const OpenDisputePage = lazy(() => import('@/pages/mission').then((m) => ({ default: m.OpenDisputePage })));
+const PaymentFailedPage = lazy(() => import('@/pages/mission').then((m) => ({ default: m.PaymentFailedPage })));
+const PaymentPage = lazy(() => import('@/pages/mission').then((m) => ({ default: m.PaymentPage })));
+const ReceiptPage = lazy(() => import('@/pages/mission').then((m) => ({ default: m.ReceiptPage })));
+const ReceptionPage = lazy(() => import('@/pages/mission').then((m) => ({ default: m.ReceptionPage })));
+const ReviewPage = lazy(() => import('@/pages/mission').then((m) => ({ default: m.ReviewPage })));
+const CallPage = lazy(() => import('@/pages/call').then((m) => ({ default: m.CallPage })));
+const ChatPage = lazy(() => import('@/pages/chat').then((m) => ({ default: m.ChatPage })));
+const ChatPrivacyPage = lazy(() => import('@/pages/chat').then((m) => ({ default: m.ChatPrivacyPage })));
+const MessagesPage = lazy(() => import('@/pages/chat').then((m) => ({ default: m.MessagesPage })));
+const InfoPage = lazy(() => import('@/pages/misc').then((m) => ({ default: m.InfoPage })));
+const NotificationsPage = lazy(() => import('@/pages/misc').then((m) => ({ default: m.NotificationsPage })));
+const OfflinePage = lazy(() => import('@/pages/misc').then((m) => ({ default: m.OfflinePage })));
+const ProfilePage = lazy(() => import('@/pages/misc').then((m) => ({ default: m.ProfilePage })));
+const AccountStatusPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.AccountStatusPage })));
+const BecomeIntervenantPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.BecomeIntervenantPage })));
+const DeliverCodePage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.DeliverCodePage })));
+const IntervenantMissionPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.IntervenantMissionPage })));
+const IntervenantRequestsPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.IntervenantRequestsPage })));
+const MakeOfferPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.MakeOfferPage })));
+const MyOffersPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.MyOffersPage })));
+const AdminHomePage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AdminHomePage })));
+const AdminRolePage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AdminRolePage })));
+const AdminSettingsPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AdminSettingsPage })));
+const AdminUsersPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AdminUsersPage })));
+const AlertDetailPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AlertDetailPage })));
+const AlertsPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AlertsPage })));
+const DisputeDetailPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.DisputeDetailPage })));
+const DisputesPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.DisputesPage })));
+const ModIntervenantsPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.ModIntervenantsPage })));
+const ModValidationPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.ModValidationPage })));
+const StaffHomePage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.StaffHomePage })));
 
 function Guard({ roles, children }: { roles?: UserRole[]; children: ReactNode }) {
   const { user, loading } = useAuth(); const loc = useLocation();
@@ -20,12 +57,13 @@ function Guard({ roles, children }: { roles?: UserRole[]; children: ReactNode })
   if (user.role === 'intervenant' && user.status !== 'actif' && !/^\/(i\/(compte|inscription)|profil|notifications|hors-connexion)/.test(loc.pathname)) return <Navigate to="/i/compte" replace />;
   return <>{children}</>;
 }
-const C: UserRole[] = ['client']; const I: UserRole[] = ['intervenant']; const CI: UserRole[] = ['client', 'intervenant']; const R: UserRole[] = ['responsable', 'administrateur']; const A: UserRole[] = ['administrateur'];
+const C: UserRole[] = ['client']; const I: UserRole[] = ['intervenant']; const CI: UserRole[] = ['client', 'intervenant']; const R: UserRole[] = ['responsable']; const A: UserRole[] = ['administrateur'];
 const g = (roles: UserRole[] | undefined, el: ReactNode) => <Guard roles={roles}>{el}</Guard>;
 
 export default function App() {
   const { user, loading } = useAuth();
   return (
+    <Suspense fallback={<Loading />}>
     <Routes>
       <Route path="/" element={loading ? <Loading /> : <Navigate to={user ? homePath(user) : '/connexion'} replace />} />
       <Route path="/connexion" element={<LoginPage />} />
@@ -81,5 +119,6 @@ export default function App() {
       <Route path="/notifications" element={g(undefined, <NotificationsPage />)} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }

@@ -90,6 +90,19 @@ export function ModValidationPage() {
 
 /* ---------- 33 · Alertes ---------- */
 const score = (s?: number) => (s === undefined ? '' : s.toFixed(2).replace('.', ','));
+const alertSourceLabel = (source?: string) => ({
+  chat: 'Chat de mission',
+  description: 'Demande',
+  profil: 'Profil',
+  code: 'Code de remise',
+}[source ?? ''] ?? source ?? '');
+const alertTitle = (type: string) => ({
+  contact_responsable: 'Contact détecté',
+  contournement: 'Tentative de contournement',
+  numero_fragmente: 'Numéro fragmenté',
+  recidive: 'Récidive',
+  code_remise: 'Code de remise suspect',
+}[type] ?? type);
 export function AlertsPage() {
   const [tab, setTab] = useState('ouverte');
   const q = useQuery({ queryKey: ['mod', 'al', tab], queryFn: () => Api.alerts(tab), refetchInterval: 15000 });
@@ -98,7 +111,7 @@ export function AlertsPage() {
       <Pills value={tab} onChange={setTab} options={[{ value: 'ouverte', label: 'À traiter' }, { value: 'traitee', label: 'Traitées' }]} />
       <ul className="mt-4 flex flex-col gap-3 pb-6">
         {q.isLoading ? <Loading /> : !q.data?.data.length ? <Empty>Aucune alerte.</Empty> : q.data.data.map((a) => (
-          <li key={a.id}><Link to={`/r/alertes/${a.id}`} className="card focus-ring flex items-center gap-3"><Tile icon={ShieldAlert} tone="brand" size={44} /><div className="flex-1"><p className="text-[17px] font-bold text-navy">{a.type}</p><p className="text-[13px] text-muted">{[a.source?.split(' ')[0], a.score !== undefined ? `score ${score(a.score)}` : ''].filter(Boolean).join(' · ') || `Détection n° ${a.detection_log_id}`}</p></div><Badge tone={a.status === 'ouverte' ? 'sun' : 'leaf'}>{a.status === 'ouverte' ? 'À traiter' : 'Traitée'}</Badge></Link></li>
+          <li key={a.id}><Link to={`/r/alertes/${a.id}`} className="card focus-ring flex items-center gap-3"><Tile icon={ShieldAlert} tone="brand" size={44} /><div className="flex-1"><p className="text-[17px] font-bold text-navy">{alertTitle(a.type)}</p><p className="text-[13px] text-muted">{[alertSourceLabel(a.detection?.source) || a.source?.split(' ')[0], a.detection?.score !== undefined || a.score !== undefined ? `score ${score(a.detection?.score ?? a.score)}` : ''].filter(Boolean).join(' · ') || `Détection n° ${a.detection_log_id}`}</p></div><Badge tone={a.status === 'ouverte' ? 'sun' : 'leaf'}>{a.status === 'ouverte' ? 'À traiter' : 'Traitée'}</Badge></Link></li>
         ))}
       </ul>
     </Screen>
@@ -113,12 +126,18 @@ export function AlertDetailPage() {
   const m = useMutation({ mutationFn: (d: 'ignorer' | 'avertir' | 'restreindre') => Api.decideAlert(id, d), onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['mod'] }); nav('/r/alertes', { replace: true }); } });
   if (!a) return <Screen title="Examiner une alerte">{q.isLoading ? <Loading /> : <ErrorNote>Alerte introuvable.</ErrorNote>}</Screen>;
   const open = a.status === 'ouverte';
+  const detectionDescription = a.detection
+    ? a.detection.decision === 'masque' ? 'Contenu masqué avant diffusion.' : 'Contenu autorisé.'
+    : 'Détails de détection indisponibles.';
   return (
     <Screen title="Examiner une alerte" footer={open ? <FooterStack><Button onClick={() => m.mutate('restreindre')} loading={m.isPending}>Restreindre le compte</Button><Button variant="secondary" onClick={() => m.mutate('avertir')} disabled={m.isPending}>Avertir l’utilisateur</Button><Button variant="secondary" onClick={() => m.mutate('ignorer')} disabled={m.isPending}>Ignorer</Button></FooterStack> : undefined}>
-      <div className="card"><div className="flex items-start justify-between"><p className="text-[18px] font-bold text-navy">{a.type === 'Numéro détecté' ? 'Numéro de téléphone détecté' : a.type}</p><Badge tone={open ? 'sun' : 'leaf'}>{open ? 'À traiter' : 'Traitée'}</Badge></div>
-        <div className="row mt-2"><span className="text-[15px] text-muted">Source</span><span className="text-[15px] font-bold text-navy">{a.source ?? '—'}</span></div>
-        <div className="row"><span className="text-[15px] text-muted">Score</span><span className="text-[15px] font-bold text-navy">{score(a.score) || '—'}</span></div></div>
-      <div className="card mt-3 flex items-start gap-3"><ShieldAlert className="mt-0.5 text-brand" size={22} aria-hidden /><div><p className="text-[16px] font-bold text-navy">Message</p><p className="text-[14px] text-muted">Masqué avant diffusion.</p></div></div>
+      <div className="card"><div className="flex items-start justify-between"><p className="text-[18px] font-bold text-navy">{alertTitle(a.type)}</p><Badge tone={open ? 'sun' : 'leaf'}>{open ? 'À traiter' : 'Traitée'}</Badge></div>
+        <div className="row mt-2"><span className="text-[15px] text-muted">Source</span><span className="text-[15px] font-bold text-navy">{alertSourceLabel(a.detection?.source) || a.source || '—'}</span></div>
+        <div className="row"><span className="text-[15px] text-muted">Score</span><span className="text-[15px] font-bold text-navy">{score(a.detection?.score ?? a.score) || '—'}</span></div>
+        {a.detection?.pseudonym && <div className="row"><span className="text-[15px] text-muted">Utilisateur</span><span className="text-[15px] font-bold text-navy">{a.detection.pseudonym}</span></div>}
+        {a.detection?.rules.length ? <div className="row"><span className="text-[15px] text-muted">Règles</span><span className="text-right text-[13px] text-ink">{a.detection.rules.join(', ')}</span></div> : null}
+      </div>
+      <div className="card mt-3 flex items-start gap-3"><ShieldAlert className="mt-0.5 text-brand" size={22} aria-hidden /><div><p className="text-[16px] font-bold text-navy">Décision du filtre</p><p className="text-[14px] text-muted">{detectionDescription}</p></div></div>
       {!open && a.decision && <p className="note mt-3 px-1">Décision : {a.decision}</p>}
       <p className="note mt-4 px-1">La restriction d’un compte est enregistrée dans le journal.</p>
       <ErrorNote>{m.error instanceof ApiError ? m.error.friendly : ''}</ErrorNote>
@@ -165,7 +184,7 @@ export function DisputeDetailPage() {
   const d = q.data;
   if (!d) return <Screen title="Litige à trancher">{q.isLoading ? <Loading /> : <ErrorNote>Litige introuvable.</ErrorNote>}</Screen>;
   const open = d.status === 'ouvert';
-  const nFiles = (t: string) => d.files.filter((f) => f.type === t).length + (t === 'preuve_etape' ? d.files.filter((f) => f.type === 'preuve_litige').length : 0);
+  const nFiles = (t: string) => d.files.filter((f) => f.type === t).length;
   const proofs: [string, string, typeof ReceiptText][] = [
     ['Reçu d’achat', `${nFiles('recu_achat')} fichier${nFiles('recu_achat') > 1 ? 's' : ''}`, ReceiptText],
     ['Photo de livraison', `${nFiles('preuve_etape')} fichier${nFiles('preuve_etape') > 1 ? 's' : ''}`, Camera],
