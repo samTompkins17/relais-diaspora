@@ -12,7 +12,7 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
-        $password = env('DEMO_PASSWORD', 'Demo#2026-ChangeMe');
+        $password = env('DEMO_PASSWORD', 'demo1234');
 
         $make = fn (string $email, string $role, string $pseudonym, string $phone) => User::updateOrCreate(
             ['email' => $email],
@@ -24,16 +24,21 @@ class DemoSeeder extends Seeder
         $make('responsable@demo.tg', 'responsable', 'Responsable Demo', '90000002');
         $make('client@demo.tg', 'client', 'Akouvi', '90000003');
         $livreur = $make('livreur@demo.tg', 'intervenant', 'Koffi', '90000004');
+        $make('ama@exemple.com', 'client', 'Ama', '90000005');
+        $koffi = $make('koffi@exemple.com', 'intervenant', 'Koffi Demo', '90000006');
+        $make('responsable@exemple.com', 'responsable', 'Responsable 1', '90000007');
+        $make('admin@exemple.com', 'administrateur', 'Admin', '90000008');
 
-        // intervenant déjà validé, pour tester sans repasser par la vérification
-        $piece = StoredFile::firstOrCreate(
-            ['proprietaire_id' => $livreur->id, 'type' => 'piece_identite'],
-            ['chemin' => "files/{$livreur->id}/demo.jpg", 'mime' => 'image/jpeg', 'taille' => 1],
-        );
+        foreach ([$livreur, $koffi] as $intervenant) {
+            $piece = StoredFile::firstOrCreate(
+                ['proprietaire_id' => $intervenant->id, 'type' => 'piece_identite'],
+                ['chemin' => "files/{$intervenant->id}/demo.jpg", 'mime' => 'image/jpeg', 'taille' => 1],
+            );
 
-        IntervenantProfile::updateOrCreate(
-            ['user_id' => $livreur->id],
-            ['type' => 'livreur', 'statut' => 'valide', 'piece_fictive_id' => $piece->id],
-        );
+            IntervenantProfile::updateOrCreate(
+                ['user_id' => $intervenant->id],
+                ['type' => 'livreur', 'statut' => 'valide', 'piece_fictive_id' => $piece->id],
+            );
+        }
     }
 }
