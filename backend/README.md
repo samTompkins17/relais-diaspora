@@ -88,7 +88,7 @@ backend/
 │   ├── migrations/          # Schéma Laravel présent dans le dépôt
 │   └── seeders/             # Seeders
 ├── routes/
-│   ├── api.php              # Route API /user de démonstration
+│   ├── api.php              # Routes REST versionnées /api/v1
 │   ├── console.php          # Commandes Artisan
 │   └── web.php              # Routes web
 ├── tests/
@@ -99,6 +99,8 @@ backend/
 ```
 
 Les migrations définissent les tables de l'application et leurs contraintes. PostgreSQL conserve les données métier et Redis sert notamment aux OTP, verrous d'idempotence, limites de débit et files temporaires.
+
+En environnement local, le code OTP de connexion est `482915` par défaut (modifiable via `OTP_DEMO_CODE`). Les environnements autres que `local` continuent de générer un code aléatoire.
 
 ## Scripts Composer
 
