@@ -32,7 +32,9 @@ final class AuthService
             'consentement_at' => now(),
         ]);
 
-        return [$user, $user->createToken('web')->plainTextToken];
+        // Ne pas émettre de jeton à l'inscription - l'utilisateur doit se connecter avec OTP
+        // pour vérifier son email/téléphone
+        return [$user, null];
     }
 
     public function startLogin(string $email, string $password): array
@@ -54,12 +56,18 @@ final class AuthService
         Redis::expire($key, self::OTP_TTL);
         Redis::set("otp:login:resend:{$challengeId}", 1, 'EX', self::OTP_RESEND_COOLDOWN);
 
-        Log::info("Code OTP pour l'utilisateur {$user->id}: {$code}");
+        Log::info("OTP de connexion généré pour l'utilisateur {$user->id}");
 
-        return [
+        $response = [
             'challenge_id' => $challengeId,
             'expires_at' => now()->addSeconds(self::OTP_TTL)->toIso8601String(),
         ];
+        // Le code n'est exposé dans la réponse qu'en environnement local.
+        if (app()->environment('local')) {
+            $response['otp_code'] = $code;
+        }
+
+        return $response;
     }
 
     public function resendLoginOtp(string $challengeId): array
@@ -82,12 +90,18 @@ final class AuthService
         ]);
         Redis::expire($key, self::OTP_TTL);
 
-        Log::info("Code OTP renvoyé pour l'utilisateur {$data['user_id']}: {$code}");
+        Log::info("OTP de connexion renvoyé pour l'utilisateur {$data['user_id']}");
 
-        return [
+        $response = [
             'challenge_id' => $challengeId,
             'expires_at' => now()->addSeconds(self::OTP_TTL)->toIso8601String(),
         ];
+        // Le code n'est exposé dans la réponse qu'en environnement local.
+        if (app()->environment('local')) {
+            $response['otp_code'] = $code;
+        }
+
+        return $response;
     }
 
     public function verifyLoginOtp(string $challengeId, string $otpCode): array
@@ -122,11 +136,6 @@ final class AuthService
         if (app()->environment('testing')) {
             return '123456';
         }
-
-        if (app()->environment('local')) {
-            return (string) config('auth.demo_otp_code', '482915');
-        }
-
         return (string) random_int(100000, 999999);
     }
 }

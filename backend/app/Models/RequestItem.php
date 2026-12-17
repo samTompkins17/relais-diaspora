@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Ligne d’article et quantité d’une demande de type course. */
 class RequestItem extends Model
 {
     protected $table = 'request_items';

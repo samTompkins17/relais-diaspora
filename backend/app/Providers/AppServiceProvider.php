@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
+/** Enregistre les services partagés et configure notamment la limitation des tentatives d’authentification. */
 class AppServiceProvider extends ServiceProvider
 {
     /**

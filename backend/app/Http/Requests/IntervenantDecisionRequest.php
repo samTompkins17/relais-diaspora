@@ -8,6 +8,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
 
 
+/** Valide l’approbation ou le rejet d’un dossier de vérification par un responsable. */
 class IntervenantDecisionRequest extends FormRequest
 {
     /**

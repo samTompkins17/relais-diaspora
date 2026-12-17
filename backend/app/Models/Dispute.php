@@ -7,6 +7,7 @@ use App\Domain\Payments\DisputeStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** Relie un paiement contesté à son motif, son ouverture et la décision du responsable. */
 class Dispute extends Model
 {
     public const UPDATED_AT = null;

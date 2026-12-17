@@ -6,6 +6,7 @@ use App\Application\Payments\PspSimulator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
+/** Déclenche manuellement un événement du prestataire de paiement simulé. */
 class SimulatePsp extends Command
 {
     protected $signature = 'psp:simulate {payment : Identifiant du paiement}

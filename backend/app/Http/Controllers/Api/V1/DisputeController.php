@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
+/** Gère l’ouverture, la consultation et la résolution administrative des litiges de paiement. */
 class DisputeController extends Controller
 {
     public function store(CreateDisputeRequest $r, Payment $payment, DisputeService $svc): JsonResponse

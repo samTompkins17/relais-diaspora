@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/** Valide la déclaration d’étape et les références de preuve associées. */
 class CreateMissionStepRequest extends FormRequest
 {
     public function authorize(): bool

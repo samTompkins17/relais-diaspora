@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/** Valide la note et le commentaire ; l’identité de l’intervenant vient de la mission, pas du client. */
 class CreateReviewRequest extends FormRequest
 {
     public function authorize(): bool

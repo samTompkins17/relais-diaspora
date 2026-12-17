@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** Porte l’état du paiement et contrôle ses transitions métier avant leur persistance. */
 class Payment extends Model
 {
     protected $fillable = [

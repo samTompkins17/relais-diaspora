@@ -14,6 +14,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 
+/** Filtre les messages avant stockage et diffuse uniquement le texte conservé par la modération. */
 final class MessageService
 {
     public const MASKED_TEXT = '[message masqué : coordonnées détectées]';
@@ -36,10 +37,19 @@ final class MessageService
         $masked = $score >= $this->settings->int('detection.mask_threshold', 60);
 
         return DB::transaction(function () use ($sender, $mission, $content, $rules, $score, $masked) {
+            // Créer d'abord le message pour avoir son ID
+            $message = Message::create([
+                'mission_id' => $mission->id,
+                'expediteur_id' => $sender->id,
+                'texte_filtre' => $masked ? self::MASKED_TEXT : $content,
+                'masque' => $masked,
+                'score' => $score,
+            ])->load('sender');
+
             $log = DetectionLog::create([
                 'user_id' => $sender->id,
                 'source' => 'chat',
-                'regles_declenchees' => $rules,
+                'regles_declenchees' => array_merge($rules, ['message_id' => $message->id]),
                 'score' => $score,
                 'decision' => $masked ? DetectionDecision::Masque : DetectionDecision::Autorise,
             ]);
@@ -54,13 +64,7 @@ final class MessageService
             }
 
             // le texte d'origine n'est jamais stocké ni diffusé lorsqu'il est masqué
-            return Message::create([
-                'mission_id' => $mission->id,
-                'expediteur_id' => $sender->id,
-                'texte_filtre' => $masked ? self::MASKED_TEXT : $content,
-                'masque' => $masked,
-                'score' => $score,
-            ])->load('sender');
+            return $message;
         });
     }
 

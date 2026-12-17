@@ -6,6 +6,7 @@ use App\Rules\NoContactDetails;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/** Valide les données de création d’un compte et le rôle demandé à l’inscription. */
 class RegisterRequest extends FormRequest
 {
     public function authorize(): bool

@@ -11,6 +11,7 @@ use App\Models\Mission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 
+/** Expose les messages d’une mission et transmet les nouveaux textes au filtre de modération. */
 class MessageController extends Controller
 {
     public function index(Mission $mission): JsonResponse

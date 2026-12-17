@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
 
+/** Expose le cycle de paiement, ses confirmations et le reçu JSON ou PDF. */
 class PaymentController extends Controller
 {
     public function store(CreatePaymentRequest $r, PaymentService $svc): JsonResponse
@@ -40,6 +41,13 @@ class PaymentController extends Controller
         Gate::authorize('client', $payment);
 
         return response()->json(new PaymentResource($svc->verifyOtp($r->user(), $payment, $r->input('otp_code'))));
+    }
+
+    public function resendOtp(Request $r, Payment $payment, PaymentService $svc): JsonResponse
+    {
+        Gate::authorize('client', $payment);
+
+        return response()->json($svc->resendOtp($r->user(), $payment), 202);
     }
 
     public function confirmClient(Payment $payment, PaymentService $svc): JsonResponse

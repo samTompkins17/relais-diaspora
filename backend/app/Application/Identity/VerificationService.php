@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/** Gère le dépôt d’une pièce d’identité et la décision humaine de validation des intervenants. */
 final class VerificationService
 {
     public function submit(User $user, SpecialtyType $type, int $fileId): IntervenantProfile
@@ -47,24 +48,36 @@ final class VerificationService
     public function decide(User $responsable, IntervenantProfile $profile,
                            string $decision, ?string $reason): IntervenantProfile
     {
-        if ($profile->statut !== VerificationStatus::EnAttente) {
-            throw ValidationException::withMessages(['decision' => ['Ce dossier a déjà été traité.']]);
-        }
+        return DB::transaction(function () use ($responsable, $profile, $decision, $reason) {
+            // Verrouiller le profil pour éviter les doubles décisions concurrentes
+            $lockedProfile = IntervenantProfile::where('user_id', $profile->user_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $approve = $decision === 'approve';
+            if ($lockedProfile->statut !== VerificationStatus::EnAttente) {
+                abort(409, 'Ce dossier a déjà été traité.');
+            }
 
-        return DB::transaction(function () use ($responsable, $profile, $approve, $reason) {
-            $profile->update([
+            $approve = $decision === 'approve';
+
+            $lockedProfile->update([
                 'statut' => $approve ? VerificationStatus::Valide : VerificationStatus::Rejete,
                 'motif_rejet' => $approve ? null : $reason,
                 'valide_par' => $responsable->id,
                 'valide_at' => now(),
             ]);
-            $profile->user->update([
+
+            // Vérifier que l'utilisateur n'a pas été suspendu entre-temps
+            $user = User::whereKey($lockedProfile->user_id)->lockForUpdate()->firstOrFail();
+            if ($user->statut === UserStatus::Suspendu) {
+                abort(409, 'Le compte utilisateur a été suspendu entre-temps.');
+            }
+
+            $user->update([
                 'statut' => $approve ? UserStatus::Actif : UserStatus::Rejete,
             ]);
 
-            return $profile->load('user');
+            return $lockedProfile->load('user');
         });
     }
 }

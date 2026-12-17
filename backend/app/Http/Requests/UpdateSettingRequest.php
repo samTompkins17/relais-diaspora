@@ -7,6 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
+/** Valide uniquement les réglages catalogués et leurs valeurs entières dans les bornes prévues. */
 class UpdateSettingRequest extends FormRequest
 {
     public function authorize(): bool

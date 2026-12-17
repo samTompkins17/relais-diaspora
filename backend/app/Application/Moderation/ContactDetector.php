@@ -2,6 +2,7 @@
 
 namespace App\Application\Moderation;
 
+/** Repère les coordonnées et tentatives de contournement dans les textes, y compris les numéros fragmentés. */
 final class ContactDetector
 {
     /** Préfixes togolais : mobiles 90-93, 96-99, 70-73, 79 et fixes 22. */

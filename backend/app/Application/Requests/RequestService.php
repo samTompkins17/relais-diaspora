@@ -13,6 +13,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/** Crée et fait évoluer les demandes typées, leurs éléments de course ou jalons de construction. */
 final class RequestService
 {
     /** Champs de l'API propres à chaque type (les autres colonnes restent NULL). */
@@ -74,6 +75,7 @@ final class RequestService
                 throw ValidationException::withMessages(['end_date' => ['La date de fin doit suivre la date de début.']]);
             }
 
+            // Le devis doit rester égal à la somme des jalons, même après modification.
             if ($req->type === RequestType::Construction && isset($d['quote_amount'])
                 && (int) $d['quote_amount'] !== (int) $req->milestones()->sum('montant_xof')) {
                 throw ValidationException::withMessages(['quote_amount' => ['Le devis doit égaler la somme des jalons.']]);
@@ -109,7 +111,15 @@ final class RequestService
 
     public function listFor(User $user, array $filters, int $perPage): LengthAwarePaginator
     {
-        $q = ServiceRequest::with('items', 'milestones', 'chosenOffer')->orderByDesc('id');
+        // « Mes offres » côté intervenant : les offres du compte sont jointes en une seule
+        // requête (chargement contraint) au lieu d'un appel par demande.
+        $with = ['items', 'milestones', 'chosenOffer'];
+        $isActiveIntervenant = $user->role === UserRole::Intervenant && $user->statut === UserStatus::Actif;
+        if ($isActiveIntervenant) {
+            $with['offers'] = fn ($o) => $o->where('intervenant_id', $user->id)->with('intervenant');
+        }
+
+        $q = ServiceRequest::with($with)->orderByDesc('id');
 
         if ($user->role === UserRole::Client) {
             $q->where('client_id', $user->id);

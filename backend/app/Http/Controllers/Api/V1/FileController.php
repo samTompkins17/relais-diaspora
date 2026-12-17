@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 
+/** Reçoit les fichiers et les sert uniquement après vérification de leur autorisation d’accès. */
 class FileController extends Controller
 {
     public function store(UploadFileRequest $r, FileService $files): JsonResponse

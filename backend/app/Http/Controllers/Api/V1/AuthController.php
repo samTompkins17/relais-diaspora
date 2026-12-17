@@ -22,8 +22,13 @@ final class AuthController extends Controller
     {
         [$user, $token] = $this->auth->register($r->validated());
 
-        return response()->json(['user' => new UserResource($user),
-            'token' => $token, 'token_type' => 'Bearer'], 201);
+        $response = ['user' => new UserResource($user)];
+        if ($token) {
+            $response['token'] = $token;
+            $response['token_type'] = 'Bearer';
+        }
+
+        return response()->json($response, 201);
     }
 
     public function login(LoginRequest $r): JsonResponse

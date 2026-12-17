@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+/** Stocke les pièces dans le disque privé après validation du format et nettoyage des métadonnées d’image. */
 final class FileService
 {
     public function store(User $user, UploadedFile $upload, FileType $type): StoredFile
@@ -37,9 +38,19 @@ final class FileService
         ]);
     }
 
-    /** Ré-encodage GD : supprime EXIF et GPS. */
+    /** Ré-encodage GD : supprime EXIF et GPS. Limite les dimensions pour bloquer les decompression bombs. */
     private function stripExif(string $path, string $mime): string
     {
+        $info = @getimagesize($path);
+        if ($info === false) {
+            abort(422, 'Image illisible.');
+        }
+
+        [$width, $height] = $info;
+        if ($width <= 0 || $height <= 0 || $width * $height > 25_000_000) {
+            abort(422, 'Image trop grande : dimensions maximales 5000x5000.');
+        }
+
         $img = $mime === 'image/png' ? @imagecreatefrompng($path) : @imagecreatefromjpeg($path);
         if ($img === false) {
             abort(422, 'Image illisible.');
@@ -53,6 +64,9 @@ final class FileService
             imagejpeg($img, null, 90);
         }
 
-        return ob_get_clean();
+        $content = ob_get_clean();
+        imagedestroy($img);
+
+        return $content;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Application\Missions;
 
+use App\Application\Moderation\ContentGuard;
 use App\Domain\Files\FileType;
 use App\Domain\Identity\UserRole;
 use App\Domain\Missions\MissionStatus;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Validation\ValidationException;
 
+/** Applique les transitions de mission et contrôle les preuves ainsi que le code de remise. */
 final class MissionService
 {
     private const MAX_CODE_ATTEMPTS = 3;
@@ -54,8 +56,13 @@ final class MissionService
             ->paginate($perPage);
     }
 
-    public function declareStep(User $intervenant, Mission $mission, string $step, ?string $note, ?int $fileId): MissionStep
+    public function declareStep(User $intervenant, Mission $mission, string $step, ?string $note, ?int $fileId, ContentGuard $guard): MissionStep
     {
+        // Modérer la note si fournie
+        if ($note) {
+            $guard->assertClean($intervenant, 'note', ['note' => $note]);
+        }
+
         return DB::transaction(function () use ($intervenant, $mission, $step, $note, $fileId) {
             $m = Mission::whereKey($mission->id)->lockForUpdate()->firstOrFail();
 
@@ -129,6 +136,45 @@ final class MissionService
         }
 
         return $result;
+    }
+
+    /** Annule une mission par le client si elle n'est pas encore démarrée ou si l'intervenant est inactif */
+    public function cancel(User $client, Mission $mission): Mission
+    {
+        return DB::transaction(function () use ($client, $mission) {
+            $m = Mission::whereKey($mission->id)->lockForUpdate()->firstOrFail();
+
+            // Vérifier que le client est bien le propriétaire de la demande
+            $request = $m->serviceRequest;
+            if ($request->client_id !== $client->id) {
+                abort(403, 'Vous n\'êtes pas le propriétaire de cette mission.');
+            }
+
+            // Ne peut annuler que si la mission n'est pas encore démarrée ou en cours
+            $cancellableStatuses = ['attribuee'];
+            if (!in_array($m->statut->value, $cancellableStatuses, true)) {
+                abort(409, 'Cette mission ne peut plus être annulée.');
+            }
+
+            // Vérifier s'il y a un paiement
+            $payment = \App\Models\Payment::where('mission_id', $m->id)->first();
+            if ($payment && $payment->etat !== 'initie') {
+                abort(409, 'Un paiement a déjà été effectué pour cette mission.');
+            }
+
+            // Annuler la mission
+            $m->update(['statut' => 'annulee']);
+
+            // Annuler la demande associée
+            $request->update(['statut' => 'annulee']);
+
+            // Clôturer les offres
+            \App\Models\Offer::where('request_id', $request->id)
+                ->where('statut', 'proposee')
+                ->update(['statut' => 'cloturee']);
+
+            return $m->fresh();
+        });
     }
 
     /** Nouveau code en clair (une seule fois) ; l'ancien est invalidé immédiatement. */

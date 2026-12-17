@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** Expose les métadonnées d’un fichier sans révéler son chemin de stockage privé. */
 class FileResource extends JsonResource
 {
     /**

@@ -8,6 +8,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+/** Service historique d’upload : stocke les pièces au privé et ré-encode les images avant sauvegarde. */
 final class FileService
 {
     public function store(User $user, UploadedFile $upload, FileType $type): StoredFile

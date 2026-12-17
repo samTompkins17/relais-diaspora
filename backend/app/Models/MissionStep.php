@@ -7,6 +7,7 @@ use App\Events\MissionStepDeclared;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** Historise une étape de mission, son auteur et la preuve éventuellement jointe. */
 class MissionStep extends Model
 {
     public const UPDATED_AT = null;   // seule created_at existe

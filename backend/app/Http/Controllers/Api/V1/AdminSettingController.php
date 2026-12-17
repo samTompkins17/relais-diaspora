@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateSettingRequest;
 use Illuminate\Http\JsonResponse;
 
+/** Fournit la lecture et la mise à jour des réglages administrables. */
 class AdminSettingController extends Controller
 {
     public function index(AdminService $svc): JsonResponse

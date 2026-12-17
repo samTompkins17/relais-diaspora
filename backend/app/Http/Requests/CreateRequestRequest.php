@@ -7,6 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
+/** Valide les champs propres à chaque type de demande, dont l’égalité devis/jalons en construction. */
 class CreateRequestRequest extends FormRequest
 {
     public function authorize(): bool
@@ -19,7 +20,7 @@ class CreateRequestRequest extends FormRequest
         $base = [
             'type' => ['required', Rule::enum(RequestType::class)],
             'title' => ['required', 'string', 'max:150'],
-            'description' => ['required', 'string'],
+            'description' => ['required', 'string', 'max:5000'],
         ];
 
         $byType = match ($this->input('type')) {
@@ -38,7 +39,7 @@ class CreateRequestRequest extends FormRequest
                 'budget_max' => ['nullable', 'integer', 'min:0'],
             ],
             'maison' => [
-                'start_date' => ['required', 'date_format:Y-m-d'],
+                'start_date' => ['required', 'date_format:Y-m-d', 'after:today'],
                 'end_date' => ['required', 'date_format:Y-m-d', 'after:start_date'],
                 'address' => ['required', 'string', 'max:255'],
                 'budget_max' => ['nullable', 'integer', 'min:0'],

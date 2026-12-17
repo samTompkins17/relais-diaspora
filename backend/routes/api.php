@@ -37,14 +37,19 @@ Route::prefix('auth')->group(function () {
 // Notification serveur à serveur du prestataire simulé : pas de jeton, la signature fait foi.
 Route::post('webhooks/psp', WebhookController::class)->middleware('throttle:120,1,psp');
 
+// Fichiers et vérification des intervenants : accessibles avant activation du compte
+// (dépôt de la pièce d'identité, suivi du dossier de vérification).
 Route::middleware('auth:sanctum')->group(function () {
-    // Fichiers et vérification des intervenants
     Route::post('files', [FileController::class, 'store'])->middleware('role:intervenant');
     Route::get('files/{file}', [FileController::class, 'show']);
 
     Route::post('intervenants/verification-document',
         [IntervenantController::class, 'submitDocument'])->middleware('role:intervenant');
+    Route::get('intervenants/me',
+        [IntervenantController::class, 'me'])->middleware('role:intervenant');
+});
 
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
     // Avis sur un intervenant : consultables par tout utilisateur connecté
     Route::get('intervenants/{profile}/reviews', [ReviewController::class, 'index']);
 
@@ -101,9 +106,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('requests/{serviceRequest}/cancel', [RequestController::class, 'cancel']);
         Route::post('offers/{offer}/accept', [OfferController::class, 'accept']);
         Route::post('missions/{mission}/delivery-code/regenerate', [MissionController::class, 'regenerateCode']);
+        Route::post('missions/{mission}/cancel', [MissionController::class, 'cancel']);
 
         Route::post('payments', [PaymentController::class, 'store'])->middleware('throttle:20,1,payments');
         Route::post('payments/{payment}/verify-otp', [PaymentController::class, 'verifyOtp'])
+            ->middleware('throttle:20,1,payments');
+        Route::post('payments/{payment}/resend-otp', [PaymentController::class, 'resendOtp'])
             ->middleware('throttle:20,1,payments');
         Route::post('payments/{payment}/confirm-client', [PaymentController::class, 'confirmClient']);
     });

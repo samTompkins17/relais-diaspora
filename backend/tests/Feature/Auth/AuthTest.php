@@ -56,19 +56,24 @@ it('connecte en deux étapes avec OTP', function () {
         ->assertUnauthorized();
 });
 
-it('utilise le code de démonstration configuré en environnement local', function () {
+it('affiche et accepte un code OTP propre à chaque authentification en environnement local', function () {
     app()->instance('env', 'local');
-    config(['auth.demo_otp_code' => '482915']);
 
     $this->postJson('/api/v1/auth/register', payload());
-    $challengeId = $this->postJson('/api/v1/auth/login', [
+    $login = $this->postJson('/api/v1/auth/login', [
         'email' => 'a@test.tg',
         'password' => 'motdepasse1',
-    ])->assertStatus(202)->json('challenge_id');
+    ])->assertStatus(202)
+        ->assertJsonStructure(['challenge_id', 'expires_at', 'otp_code']);
+
+    $challengeId = $login->json('challenge_id');
+    $otpCode = $login->json('otp_code');
+
+    expect($otpCode)->toMatch('/^\d{6}$/');
 
     $this->postJson('/api/v1/auth/verify-otp', [
         'challenge_id' => $challengeId,
-        'otp_code' => '482915',
+        'otp_code' => $otpCode,
     ])->assertOk();
 });
 
@@ -108,7 +113,15 @@ it('renvoie un OTP sans redemander le mot de passe et limite les renvois', funct
 it('exige un jeton pour me et le révoque au logout', function () {
     $this->getJson('/api/v1/auth/me')->assertUnauthorized();
 
-    $token = $this->postJson('/api/v1/auth/register', payload())->json('token');
+    $this->postJson('/api/v1/auth/register', payload())->assertCreated();
+    $challengeId = $this->postJson('/api/v1/auth/login', [
+        'email' => 'a@test.tg',
+        'password' => 'motdepasse1',
+    ])->assertStatus(202)->json('challenge_id');
+    $token = $this->postJson('/api/v1/auth/verify-otp', [
+        'challenge_id' => $challengeId,
+        'otp_code' => '123456',
+    ])->assertOk()->json('token');
     $h = ['Authorization' => "Bearer $token"];
 
     $this->getJson('/api/v1/auth/me', $h)->assertOk();

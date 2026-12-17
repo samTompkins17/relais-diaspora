@@ -10,6 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
@@ -79,6 +80,29 @@ it('valide l’OTP puis attend la confirmation du prestataire', function () {
     Queue::assertPushed(SimulatePspWebhook::class);
 
     $this->postJson("/api/v1/payments/{$id}/verify-otp", ['otp_code' => '123456'])->assertStatus(409);
+});
+
+it('renvoie un OTP de paiement après le délai et invalide le précédent', function () {
+    Queue::fake();
+    [$client, , $mission] = payFixture();
+    Sanctum::actingAs($client);
+
+    $id = $this->postJson('/api/v1/payments', ['mission_id' => $mission->id],
+        ['Idempotency-Key' => 'resend-' . Str::uuid()])->assertCreated()->json('id');
+    $resendKey = "otp:resend:{$client->id}:payment:{$id}";
+
+    $this->postJson("/api/v1/payments/{$id}/resend-otp")
+        ->assertStatus(429);
+
+    Redis::del($resendKey);
+    Redis::del("otp:{$client->id}:payment:{$id}"); // challenge OTP expiré, mais paiement toujours initialisé
+    $this->postJson("/api/v1/payments/{$id}/resend-otp")
+        ->assertStatus(202)
+        ->assertJsonStructure(['expires_at']);
+
+    $this->postJson("/api/v1/payments/{$id}/verify-otp", ['otp_code' => '123456'])
+        ->assertOk()
+        ->assertJsonPath('status', 'attente_fonds');
 });
 
 it('bloque l’OTP après 5 tentatives', function () {

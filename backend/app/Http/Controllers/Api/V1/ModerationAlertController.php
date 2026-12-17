@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
+/** Permet aux responsables de consulter les alertes et d’enregistrer leur décision. */
 class ModerationAlertController extends Controller
 {
     public function index(Request $r): JsonResponse

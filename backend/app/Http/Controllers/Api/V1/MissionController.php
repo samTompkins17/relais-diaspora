@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Application\Missions\MissionService;
+use App\Application\Moderation\ContentGuard;
 use App\Domain\Missions\MissionStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateMissionStepRequest;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
+/** Expose le suivi des missions, leurs étapes et la validation par code de remise. */
 class MissionController extends Controller
 {
     public function index(Request $r, MissionService $svc): JsonResponse
@@ -47,13 +49,14 @@ class MissionController extends Controller
         ));
     }
 
-    public function storeStep(CreateMissionStepRequest $r, Mission $mission, MissionService $svc): JsonResponse
+    public function storeStep(CreateMissionStepRequest $r, Mission $mission, MissionService $svc, ContentGuard $guard): JsonResponse
     {
         Gate::authorize('work', $mission);
 
         $step = $svc->declareStep(
             $r->user(), $mission, $r->input('step'), $r->input('note'),
             $r->filled('file_id') ? (int) $r->input('file_id') : null,
+            $guard,
         );
 
         return response()->json(new MissionStepResource($step), 201);
@@ -71,5 +74,12 @@ class MissionController extends Controller
         Gate::authorize('owner', $mission);
 
         return response()->json(['delivery_code' => $svc->regenerateCode($mission)]);
+    }
+
+    public function cancel(Request $r, Mission $mission, MissionService $svc): JsonResponse
+    {
+        Gate::authorize('owner', $mission);
+
+        return response()->json(new MissionResource($svc->cancel($r->user(), $mission)));
     }
 }

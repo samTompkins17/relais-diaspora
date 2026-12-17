@@ -6,6 +6,7 @@ use App\Domain\Identity\UserRole;
 use App\Models\Mission;
 use App\Models\User;
 
+/** Limite la consultation et les actions métier aux participants de la mission concernés. */
 class MissionPolicy
 {
     /** Consulter : le client ou l'intervenant de la mission. */

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/** Vérifie le webhook brut du prestataire avant de transmettre son événement au service de paiement. */
 class WebhookController extends Controller
 {
     public function __invoke(Request $request, PaymentWebhookService $svc): JsonResponse

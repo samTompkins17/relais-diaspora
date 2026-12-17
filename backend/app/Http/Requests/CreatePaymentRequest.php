@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/** Valide une initiation de paiement sans accepter de montant fourni par le client. */
 class CreatePaymentRequest extends FormRequest
 {
     public function authorize(): bool

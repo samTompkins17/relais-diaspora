@@ -2,6 +2,7 @@
 
 namespace App\Application\Payments;
 
+use App\Application\Moderation\ContentGuard;
 use App\Domain\Missions\MissionStatus;
 use App\Domain\Payments\DisputeDecision;
 use App\Domain\Payments\DisputeStatus;
@@ -15,31 +16,46 @@ use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
+/** Ouvre les litiges selon l’état du paiement et applique la décision de versement ou de remboursement. */
 final class DisputeService
 {
     public function __construct(
         private readonly PaymentService $payments,
         private readonly PspSimulator $psp,
+        private readonly ContentGuard $guard,
     ) {
     }
 
     /**
-     * Le client conteste tant que les fonds sont séquestrés ; l'intervenant déclare un non-reçu
-     * une fois le délai de confirmation dépassé. Le litige gèle le paiement.
+     * Le client conteste tant que les fonds sont séquestrés, ou si l'intervenant n'a pas confirmé
+     * après le délai de confirmation. L'intervenant déclare un non-reçu une fois le délai dépassé.
+     * Le litige gèle le paiement.
      */
     public function open(User $user, Payment $payment, string $reason): Dispute
     {
+        // Modérer le motif du litige
+        $this->guard->assertClean($user, 'motif', ['motif' => $reason]);
+
         return DB::transaction(function () use ($user, $payment, $reason) {
             $p = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
             $mission = Mission::with('serviceRequest', 'offer')->findOrFail($p->mission_id);
 
             $isClient = (int) $mission->serviceRequest->client_id === $user->id;
 
-            if ($isClient && $p->etat !== PaymentStatus::Sequestre) {
-                abort(409, 'Le client ne peut contester que tant que les fonds sont séquestrés.');
-            }
-
-            if (! $isClient) {
+            if ($isClient) {
+                // Le client peut contester si :
+                // 1. Les fonds sont séquestrés (avant confirmation client)
+                // 2. L'intervenant n'a pas confirmé après le délai (ghost)
+                $canDispute = $p->etat === PaymentStatus::Sequestre ||
+                    ($p->etat === PaymentStatus::AttenteConfirmation && 
+                     $p->delai_litige_at !== null && 
+                     now()->gt($p->delai_litige_at));
+                
+                if (!$canDispute) {
+                    abort(409, 'Le client ne peut contester que tant que les fonds sont séquestrés ou si l\'intervenant n\'a pas confirmé dans les délais.');
+                }
+            } else {
+                // L'intervenant peut déclarer un non-reçu si le délai est dépassé
                 if ($p->etat !== PaymentStatus::AttenteConfirmation) {
                     abort(409, 'Un non-reçu ne peut être déclaré que pendant l’attente de confirmation.');
                 }
