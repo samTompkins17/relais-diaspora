@@ -4,6 +4,7 @@ namespace App\Application\Requests;
 
 use App\Domain\Identity\SpecialtyType;
 use App\Domain\Identity\UserRole;
+use App\Domain\Identity\UserStatus;
 use App\Domain\Identity\VerificationStatus;
 use App\Domain\Missions\MissionStatus;
 use App\Domain\Requests\OfferStatus;
@@ -18,10 +19,18 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
+/** Gère les offres d’intervenants validés et crée la mission lors du choix du client. */
 final class OfferService
 {
     public function create(User $intervenant, ServiceRequest $request, array $d): Offer
     {
+        // Même restriction que l'envoi de messages : un compte « restreint » ne peut
+        // plus proposer d'offre (défense en profondeur, le middleware 'active' bloque
+        // déjà les statuts non actifs au niveau HTTP).
+        if ($intervenant->statut === UserStatus::Restreint) {
+            abort(403, 'Votre compte est restreint : la proposition d’offres est suspendue.');
+        }
+
         $profile = IntervenantProfile::find($intervenant->id);
 
         if (! $profile || $profile->statut !== VerificationStatus::Valide) {
@@ -74,6 +83,18 @@ final class OfferService
 
             if ($req->statut !== RequestStatus::Publiee || $offer->statut !== OfferStatus::Proposee) {
                 abort(409, 'Cette offre ne peut plus être acceptée.');
+            }
+
+            // Vérifier que l'intervenant est toujours actif et validé
+            $intervenant = User::find($offer->intervenant_id);
+            $profile = IntervenantProfile::find($offer->intervenant_id);
+            
+            if (!$intervenant || $intervenant->statut !== UserStatus::Actif) {
+                abort(409, 'L\'intervenant n\'est plus actif.');
+            }
+            
+            if (!$profile || $profile->statut !== VerificationStatus::Valide) {
+                abort(409, 'L\'intervenant n\'est plus validé.');
             }
 
             $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);

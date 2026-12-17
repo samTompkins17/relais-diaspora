@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** Expose le texte filtré du message et ses métadonnées de modération. */
 class MessageResource extends JsonResource
 {
     public function toArray(Request $request): array

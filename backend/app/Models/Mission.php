@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** Relie la demande à l’offre retenue et porte l’avancement ainsi que le hash du code de remise. */
 class Mission extends Model
 {
     protected $fillable = ['request_id', 'offer_id', 'statut', 'code_remise_hash', 'code_utilise_at', 'cloturee_at'];

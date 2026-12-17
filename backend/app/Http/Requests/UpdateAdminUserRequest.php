@@ -8,6 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
+/** Valide les changements de rôle ou de statut soumis par un administrateur. */
 class UpdateAdminUserRequest extends FormRequest
 {
     public function authorize(): bool

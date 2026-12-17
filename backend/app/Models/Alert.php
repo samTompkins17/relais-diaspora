@@ -9,6 +9,7 @@ use App\Events\AlertRaised;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** Représente une alerte de modération et son attribution à un responsable pour traitement. */
 class Alert extends Model
 {
     public const UPDATED_AT = null;

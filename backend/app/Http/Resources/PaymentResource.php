@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** Formate l’état et les références publiques d’un paiement. */
 class PaymentResource extends JsonResource
 {
     public function toArray(Request $request): array

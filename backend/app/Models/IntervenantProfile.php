@@ -7,6 +7,7 @@ use App\Domain\Identity\SpecialtyType;
 use App\Domain\Identity\VerificationStatus;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** Porte la spécialité et le dossier de vérification associés au compte intervenant. */
 class IntervenantProfile extends Model
 {
     protected $primaryKey = 'user_id';

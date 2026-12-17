@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Override;
 use App\Domain\Files\FileType;
+/** Métadonnées d’un fichier enregistré sur le stockage privé de l’application. */
 class StoredFile extends Model
 {
     protected $table = 'files';

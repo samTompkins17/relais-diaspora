@@ -6,6 +6,7 @@ use App\Domain\Identity\UserRole;
 use App\Models\Payment;
 use App\Models\User;
 
+/** Réserve chaque opération de paiement au client ou à l’intervenant de la mission payée. */
 class PaymentPolicy
 {
     /** Consulter : le client ou l'intervenant de la mission payée. */

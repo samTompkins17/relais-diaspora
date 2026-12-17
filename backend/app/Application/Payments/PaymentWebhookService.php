@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Throwable;
 
+/** Authentifie et déduplique les webhooks du prestataire avant toute transition de paiement. */
 final class PaymentWebhookService
 {
     /** Signature : HMAC-SHA256 du corps brut, en hexadécimal (préfixe « sha256= » toléré). */

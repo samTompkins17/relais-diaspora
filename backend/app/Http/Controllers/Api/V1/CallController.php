@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
+/** Fournit un jeton d’accès à l’appel associé à une mission. */
 class CallController extends Controller
 {
     public function token(Request $request, Mission $mission, CallTokenService $svc): JsonResponse

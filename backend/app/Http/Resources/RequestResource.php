@@ -6,6 +6,7 @@ use App\Domain\Requests\RequestType;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** Formate une demande et ne révèle son adresse qu’au client propriétaire ou à l’intervenant retenu. */
 class RequestResource extends JsonResource
 {
     public function toArray(Request $request): array
@@ -35,6 +36,10 @@ class RequestResource extends JsonResource
             'end_date' => $this->periode_fin?->toDateString(),
             'address' => $seesAddress ? $this->adresse : null,
             'quote_amount' => $this->devis_xof,
+            // Présent uniquement pour un intervenant actif : ses propres offres sur la demande
+            // (chargement contraint dans RequestService::listFor, pas de requête supplémentaire).
+            'my_offers' => $this->whenLoaded('offers', fn () => $this->offers
+                ->map(fn ($o) => (new OfferResource($o))->toArray($request))->values()),
             'items' => $this->items->map(fn ($i) => ['label' => $i->libelle, 'quantity' => $i->quantite])->values(),
             'created_at' => $this->created_at,
             'milestones' => $this->when(

@@ -3,6 +3,7 @@
 namespace App\Application\Payments;
 
 use App\Application\Moderation\SettingService;
+use App\Domain\Identity\UserStatus;
 use App\Domain\Missions\MissionStatus;
 use App\Domain\Payments\LedgerType;
 use App\Domain\Payments\PaymentStatus;
@@ -19,10 +20,12 @@ use Illuminate\Support\Facades\Redis;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/** Ordonne les paiements, OTP, mouvements de fonds et clôture selon les états métier autorisés. */
 final class PaymentService
 {
     private const OTP_TTL = 300;
     private const OTP_MAX_ATTEMPTS = 5;
+    private const OTP_RESEND_COOLDOWN = 30;
     private const IDEMPOTENCY_TTL = 86400;   // 24 h
 
     public function __construct(
@@ -38,6 +41,12 @@ final class PaymentService
      */
     public function initiate(User $client, Mission $mission, string $key): array
     {
+        // Un compte « restreint » ne peut plus initier de paiement
+        // (défense en profondeur, le middleware 'active' bloque déjà les statuts non actifs).
+        if ($client->statut === UserStatus::Restreint) {
+            abort(403, 'Votre compte est restreint : les paiements sont suspendus.');
+        }
+
         $existing = Payment::where('cle_idempotence', $key)->first();
         if ($existing) {
             return [$this->sameMissionOrFail($existing, $mission), false];
@@ -79,6 +88,34 @@ final class PaymentService
         $this->generateOtp($client, $payment);
 
         return [$payment, true];
+    }
+
+    /** Renvoie un OTP pour un paiement initialisé, avec limitation côté Redis. */
+    public function resendOtp(User $client, Payment $payment): array
+    {
+        if ($payment->etat !== PaymentStatus::Initie) {
+            abort(409, 'Ce paiement n’attend plus de code de confirmation.');
+        }
+
+        $key = "otp:{$client->id}:payment:{$payment->id}";
+        $cooldown = (int) config('payment.otp_resend_cooldown', self::OTP_RESEND_COOLDOWN);
+        $resendKey = "otp:resend:{$client->id}:payment:{$payment->id}";
+        if (! Redis::set($resendKey, 1, 'EX', $cooldown, 'NX')) {
+            abort(429, 'Veuillez patienter avant de demander un nouveau code.');
+        }
+
+        $code = $this->generatePaymentOtpCode();
+        Redis::hmset($key, ['code_hash' => hash_hmac('sha256', $code, config('app.key')), 'attempts' => 0]);
+        Redis::expire($key, self::OTP_TTL);
+        // Le code OTP n'est jamais journalisé en clair.
+        Log::info("OTP de renvoi généré pour le paiement {$payment->id} (utilisateur {$client->id})");
+
+        $response = ['expires_at' => now()->addSeconds(self::OTP_TTL)->toIso8601String()];
+        if (app()->environment('local')) {
+            $response['otp_code'] = $code;
+        }
+
+        return $response;
     }
 
     /** initie -> attente_fonds : le paiement est soumis au prestataire simulé. */
@@ -178,8 +215,8 @@ final class PaymentService
     /** Reçu généré à la volée à partir du paiement et du journal d'écritures (aucune table dédiée). */
     public function receipt(Payment $payment): array
     {
-        if ($payment->etat !== PaymentStatus::Cloture) {
-            abort(409, 'Le reçu n’est disponible qu’une fois le paiement clôturé.');
+        if (!in_array($payment->etat, [PaymentStatus::Cloture, PaymentStatus::Rembourse], true)) {
+            abort(409, 'Le reçu n’est disponible qu’une fois le paiement clôturé ou remboursé.');
         }
 
         return [
@@ -201,12 +238,28 @@ final class PaymentService
 
     private function generateOtp(User $user, Payment $payment): void
     {
-        $code = app()->environment('testing') ? '123456' : (string) random_int(100000, 999999);
+        $code = $this->generatePaymentOtpCode();
         $key = "otp:{$user->id}:payment:{$payment->id}";
 
         Redis::hmset($key, ['code_hash' => hash_hmac('sha256', $code, config('app.key')), 'attempts' => 0]);
         Redis::expire($key, self::OTP_TTL);
+        Redis::set("otp:resend:{$user->id}:payment:{$payment->id}", 1, 'EX', (int) config('payment.otp_resend_cooldown', self::OTP_RESEND_COOLDOWN));
 
-        Log::info("OTP simulé pour le paiement {$payment->id} (utilisateur {$user->id}) : {$code}");   // pas de SMS réel
+        // Le code OTP n'est jamais journalisé en clair.
+        Log::info("OTP généré pour le paiement {$payment->id} (utilisateur {$user->id})");   // pas de SMS réel
+    }
+
+    private function generatePaymentOtpCode(): string
+    {
+        if (app()->environment('testing')) {
+            return '123456';
+        }
+
+        $demoCode = config('payment.demo_otp_code');
+        if (app()->environment('local') && is_string($demoCode) && preg_match('/^\\d{6}$/', $demoCode)) {
+            return $demoCode;
+        }
+
+        return (string) random_int(100000, 999999);
     }
 }

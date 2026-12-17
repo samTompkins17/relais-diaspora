@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/** Valide le prix et le délai proposés par un intervenant sur une demande. */
 class CreateOfferRequest extends FormRequest
 {
     public function authorize(): bool

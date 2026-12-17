@@ -6,6 +6,7 @@ use App\Domain\Payments\LedgerType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** Enregistre un mouvement financier rattaché à un paiement, avec montant et référence. */
 class LedgerEntry extends Model
 {
     public const UPDATED_AT = null;

@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
+/** Liste les comptes et délègue à l’application les changements de rôle ou de statut. */
 class AdminUserController extends Controller
 {
     public function index(Request $r): JsonResponse

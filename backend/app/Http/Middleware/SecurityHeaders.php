@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/** Ajoute les en-têtes HTTP de sécurité aux réponses de l’application. */
 class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response

@@ -8,6 +8,7 @@ use App\Domain\Requests\RequestStatus;
 use App\Models\ServiceRequest;
 use App\Models\User;
 
+/** Définit la visibilité des demandes selon le rôle, la validation et la participation de l’utilisateur. */
 class ServiceRequestPolicy
 {
     /** Client : ses demandes. Intervenant validé : demandes publiées ou où il a une offre. */

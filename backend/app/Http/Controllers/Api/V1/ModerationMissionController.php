@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
+/** Fournit aux responsables la liste des missions pour leur suivi de modération. */
 class ModerationMissionController extends Controller
 {
     public function index(Request $r, MissionService $svc): JsonResponse

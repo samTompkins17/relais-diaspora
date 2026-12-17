@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
+/** Expose la création et le suivi des demandes de service publiées par les clients. */
 class RequestController extends Controller
 {
     public function index(Request $r, RequestService $svc): JsonResponse

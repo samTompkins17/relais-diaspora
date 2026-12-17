@@ -8,6 +8,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
 use App\Domain\Files\FileType;
 
+/** Valide le format, la taille et la catégorie d’un fichier avant son stockage privé. */
 class UploadFileRequest extends FormRequest
 {
     /**

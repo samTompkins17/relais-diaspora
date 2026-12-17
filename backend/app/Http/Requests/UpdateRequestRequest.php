@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/** Valide les champs modifiables d’une demande selon son type. */
 class UpdateRequestRequest extends FormRequest
 {
     public function authorize(): bool

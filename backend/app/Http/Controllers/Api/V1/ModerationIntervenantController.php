@@ -10,6 +10,7 @@ use App\Http\Resources\IntervenantProfileResource;
 use Illuminate\Http\JsonResponse;
 use App\Models\IntervenantProfile ;
 
+/** Expose aux responsables les dossiers de vérification des intervenants à traiter. */
 class ModerationIntervenantController extends Controller
 {
     public function index(Request $r): JsonResponse

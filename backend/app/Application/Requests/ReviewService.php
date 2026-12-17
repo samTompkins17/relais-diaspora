@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
+/** Autorise les avis après clôture et fournit les avis ainsi que leur résumé pour un intervenant. */
 final class ReviewService
 {
     /** Le client note l'intervenant de la mission, une fois la mission clôturée, une seule fois. */

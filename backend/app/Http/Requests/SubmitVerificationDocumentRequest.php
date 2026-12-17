@@ -7,6 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Domain\Identity\SpecialtyType;
 
+/** Valide la spécialité et restreint la pièce d’identité aux fichiers du compte courant. */
 class SubmitVerificationDocumentRequest extends FormRequest
 {
     /**

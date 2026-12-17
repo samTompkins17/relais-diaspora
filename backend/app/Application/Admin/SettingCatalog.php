@@ -3,6 +3,7 @@
 namespace App\Application\Admin;
 
 /** Paramètres que l'administrateur peut modifier : [défaut, minimum, maximum]. */
+/** Décrit les réglages que l’administration peut modifier et leurs bornes de validation. */
 final class SettingCatalog
 {
     public const INTEGERS = [

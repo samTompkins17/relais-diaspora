@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
+/** Permet de proposer, consulter et accepter les offres liées à une demande. */
 class OfferController extends Controller
 {
     public function index(Request $r, ServiceRequest $serviceRequest, OfferService $svc): JsonResponse

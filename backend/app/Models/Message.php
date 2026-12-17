@@ -6,6 +6,7 @@ use App\Events\MessageSent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** Persiste le contenu conservé après modération et son résultat de filtrage. */
 class Message extends Model
 {
     public const UPDATED_AT = null;

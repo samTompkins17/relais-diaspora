@@ -6,6 +6,7 @@ use App\Domain\Moderation\AlertDecision;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/** Valide la décision du responsable concernant une alerte de modération. */
 class AlertDecisionRequest extends FormRequest
 {
     public function authorize(): bool

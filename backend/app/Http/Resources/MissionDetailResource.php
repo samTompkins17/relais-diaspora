@@ -6,6 +6,7 @@ use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** Complète la mission avec ses étapes, le dernier paiement et le pseudonyme de la contrepartie. */
 class MissionDetailResource extends JsonResource
 {
     public function toArray(Request $request): array

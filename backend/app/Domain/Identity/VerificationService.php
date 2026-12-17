@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Domain\Identity\VerificationStatus;
 
+/** Service historique de dépôt et de validation des dossiers d’intervenant. */
 final class VerificationService
 {
     public function submit(User $user, SpecialtyType $type, int $fileId): IntervenantProfile

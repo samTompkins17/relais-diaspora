@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** Formate l’état du dossier intervenant et ses métadonnées de validation. */
 class IntervenantProfileResource extends JsonResource
 {
     /**

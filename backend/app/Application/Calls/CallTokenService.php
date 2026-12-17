@@ -7,6 +7,7 @@ use App\Domain\Missions\MissionStatus;
 use App\Models\Mission;
 use App\Models\User;
 
+/** Émet les jetons d’appel limités à une mission, à l’audio et à une durée configurée. */
 final class CallTokenService
 {
     public function __construct(private readonly SettingService $settings)

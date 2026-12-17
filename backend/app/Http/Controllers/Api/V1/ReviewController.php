@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
+/** Expose la création d’avis après mission et leur consultation par profil intervenant. */
 class ReviewController extends Controller
 {
     public function store(CreateReviewRequest $r, Mission $mission, ReviewService $svc, ContentGuard $guard): JsonResponse
