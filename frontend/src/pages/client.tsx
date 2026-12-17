@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronRight, Clock, MessageCircle, Phone, Plus, Shield, Lock, Wrench } from 'lucide-react';
 import { Api, ApiError } from '@/api/client';
 import type { CreateRequestBody, RequestDto, RequestType } from '@/api/types';
 import { useAuth } from '@/lib/auth';
 import { useDraft } from '@/lib/draft';
 import { fcfa, num, parseAmount, requestStatusLabel, typeLabel } from '@/lib/format';
-import { Area, Avatar, Badge, Button, Empty, ErrorNote, Field, FooterStack, Loading, Pills, Screen, Stepper, Tile, LogoMark, Bell, typeIcon, typeTone } from '@/ui';
+import { Area, Avatar, Badge, BrandHeader, Button, Empty, ErrorNote, Field, FooterStack, Loading, Pills, Screen, Stepper, Tile, typeIcon, typeTone } from '@/ui';
 
 const TYPES: { type: RequestType; sub: string }[] = [
   { type: 'course', sub: 'Marché, pharmacie, colis' }, { type: 'service', sub: 'Démarche, rendez-vous' },
@@ -15,6 +15,16 @@ const TYPES: { type: RequestType; sub: string }[] = [
 ];
 const TITLES: Record<RequestType, string> = { course: 'Nouvelle course', service: 'Nouveau service', maison: 'Nouvelle garde', construction: 'Nouveau chantier' };
 
+function toFutureIsoDateTime(value: string): string | null {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) || date.getTime() <= Date.now() ? null : date.toISOString();
+}
+
+function toLocalDateTimeInput(date: Date): string {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+// Parcours client : rédaction d'une demande, choix d'une offre et navigation vers le suivi.
 /* ---------- 2 · Accueil client ---------- */
 export function HomePage() {
   const { user } = useAuth();
@@ -22,13 +32,7 @@ export function HomePage() {
   const list = (data?.data ?? []).filter((r) => r.status === 'publiee' || r.status === 'attribuee').slice(0, 4);
   return (
     <Screen back={false} bell={false} nav className="pb-24">
-      <div className="flex items-center justify-between pt-1">
-        <div className="flex items-center gap-2">
-          <LogoMark className="size-9 rounded-lg bg-navy p-1.5" />
-          <span className="text-[18px] font-extrabold tracking-tight text-navy">Relais Diaspora</span>
-        </div>
-        <Link to="/notifications" aria-label="Notifications" className="focus-ring flex size-11 items-center justify-center rounded-full text-navy"><Bell size={26} strokeWidth={1.8} /></Link>
-      </div>
+      <BrandHeader />
       <p className="mt-6 px-1 text-[16px] text-muted">Bonjour</p>
       <h1 className="h1 px-1">{user?.pseudonym}</h1>
       <h2 className="mb-3 mt-6 px-1 text-[19px] font-bold text-navy">Que faut-il faire au pays ?</h2>
@@ -95,14 +99,20 @@ export function RequestCard({ r, progress }: { r: RequestDto; progress?: boolean
 /* ---------- 27 · Mes demandes ---------- */
 export function RequestsPage() {
   const [tab, setTab] = useState('cours');
-  const { data, isLoading, error } = useQuery({ queryKey: ['requests', 'all'], queryFn: () => Api.requests() });
-  const list = (data?.data ?? []).filter((r) => (tab === 'cours' ? r.status === 'publiee' || r.status === 'attribuee' : r.status === 'terminee' || r.status === 'annulee'));
+  const q = useInfiniteQuery({
+    queryKey: ['requests', 'all', 'pages'],
+    queryFn: ({ pageParam }) => Api.requests({ page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.meta && last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined),
+  });
+  const list = (q.data?.pages.flatMap((p) => p.data) ?? []).filter((r) => (tab === 'cours' ? r.status === 'publiee' || r.status === 'attribuee' : r.status === 'terminee' || r.status === 'annulee'));
   return (
     <Screen title="Mes demandes" nav>
       <Pills value={tab} onChange={setTab} options={[{ value: 'cours', label: 'En cours' }, { value: 'finies', label: 'Terminées' }]} />
       <div className="mt-4 flex flex-col gap-3 pb-6">
-        {isLoading ? <Loading /> : error ? <ErrorNote>{(error as Error).message}</ErrorNote> : list.length ? list.map((r) => <RequestCard key={r.id} r={r} />) : <Empty>{tab === 'cours' ? 'Aucune demande en cours.' : 'Aucune demande terminée.'}</Empty>}
+        {q.isLoading ? <Loading /> : q.isError ? <ErrorNote>{(q.error as Error).message}</ErrorNote> : list.length ? list.map((r) => <RequestCard key={r.id} r={r} />) : <Empty>{tab === 'cours' ? 'Aucune demande en cours.' : 'Aucune demande terminée.'}</Empty>}
       </div>
+      {q.hasNextPage && <div className="pb-6"><Button variant="secondary" onClick={() => q.fetchNextPage()} loading={q.isFetchingNextPage}>Charger plus</Button></div>}
     </Screen>
   );
 }
@@ -117,6 +127,7 @@ export function RequestFormPage() {
   const [items, setItems] = useState([{ label: '', quantity: 1 }]);
   const [miles, setMiles] = useState([{ label: '', amount: '' }]);
   const [err, setErr] = useState('');
+  const minDateTime = toLocalDateTimeInput(new Date());
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV({ ...v, [k]: e.target.value });
 
   const submit = () => {
@@ -126,12 +137,16 @@ export function RequestFormPage() {
     if (t === 'course') {
       const clean = items.filter((i) => i.label.trim());
       if (!v.location.trim() || !v.deadline.trim() || !parseAmount(v.budget) || !clean.length) return setErr('Renseignez le lieu, le délai, le budget et au moins un article.');
-      body = { type: 'course', title: v.title.trim(), description: clean.map((i) => `${i.label} × ${i.quantity}`).join(', '), location: v.location.trim(), deadline: v.deadline.trim(), budget_max: parseAmount(v.budget), items: clean.map((i) => ({ label: i.label.trim(), quantity: i.quantity })) };
-      summary = [{ label: 'Lieu', value: v.location }, { label: 'Délai', value: v.deadline }, { label: 'Budget max', value: fcfa(parseAmount(v.budget)) }]; dItems = clean;
+      const deadline = toFutureIsoDateTime(v.deadline);
+      if (!deadline) return setErr('Choisissez une date et une heure futures pour le délai.');
+      body = { type: 'course', title: v.title.trim(), description: clean.map((i) => `${i.label} × ${i.quantity}`).join(', '), location: v.location.trim(), deadline, budget_max: parseAmount(v.budget), items: clean.map((i) => ({ label: i.label.trim(), quantity: i.quantity })) };
+      summary = [{ label: 'Lieu', value: v.location }, { label: 'Délai', value: new Date(deadline).toLocaleString('fr-FR') }, { label: 'Budget max', value: fcfa(parseAmount(v.budget)) }]; dItems = clean;
     } else if (t === 'service') {
       if (!v.appointment.trim() || !v.description.trim()) return setErr('Renseignez le rendez-vous et la description.');
-      body = { type: 'service', title: v.title.trim(), description: v.description.trim(), category: v.category, appointment_at: v.appointment.trim(), location: v.location.trim() || undefined, budget_max: parseAmount(v.budget) || undefined };
-      summary = [{ label: 'Catégorie', value: v.category }, { label: 'Rendez-vous', value: v.appointment }, ...(v.location ? [{ label: 'Lieu', value: v.location }] : []), ...(parseAmount(v.budget) ? [{ label: 'Budget max', value: fcfa(parseAmount(v.budget)) }] : [])];
+      const appointmentAt = toFutureIsoDateTime(v.appointment);
+      if (!appointmentAt) return setErr('Choisissez une date et une heure futures pour le rendez-vous.');
+      body = { type: 'service', title: v.title.trim(), description: v.description.trim(), category: v.category, appointment_at: appointmentAt, location: v.location.trim() || undefined, budget_max: parseAmount(v.budget) || undefined };
+      summary = [{ label: 'Catégorie', value: v.category }, { label: 'Rendez-vous', value: new Date(appointmentAt).toLocaleString('fr-FR') }, ...(v.location ? [{ label: 'Lieu', value: v.location }] : []), ...(parseAmount(v.budget) ? [{ label: 'Budget max', value: fcfa(parseAmount(v.budget)) }] : [])];
     } else if (t === 'maison') {
       if (!v.from || !v.to || !v.address.trim()) return setErr('Renseignez la période et l’adresse.');
       if (v.to <= v.from) return setErr('La date de fin doit être postérieure à la date de début.');
@@ -156,7 +171,7 @@ export function RequestFormPage() {
         <Field label="Titre" value={v.title} onChange={set('title')} placeholder={t === 'course' ? 'Courses du marché' : t === 'service' ? 'Réparation de plomberie' : t === 'maison' ? 'Gardiennage de ma maison' : 'Mur de clôture'} />
         {t === 'course' && (<>
           <Field label="Lieu" value={v.location} onChange={set('location')} placeholder="Marché d’Adawlato, Lomé" />
-          <div className="grid grid-cols-2 gap-3"><Field label="Délai" value={v.deadline} onChange={set('deadline')} placeholder="Avant 18 h" /><Field label="Budget max (FCFA)" inputMode="numeric" value={v.budget} onChange={set('budget')} placeholder="15 000" /></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Date et heure limite" type="datetime-local" min={minDateTime} value={v.deadline} onChange={set('deadline')} /><Field label="Budget max (FCFA)" inputMode="numeric" value={v.budget} onChange={set('budget')} placeholder="15 000" /></div>
           <h2 className="mb-2 mt-5 px-1 text-[19px] font-bold text-navy">Articles</h2>
           <div className="card flex flex-col gap-3">
             {items.map((it, i) => (
@@ -175,7 +190,7 @@ export function RequestFormPage() {
             <div className="flex-1"><select id="cat" value={v.category} onChange={(e) => setV({ ...v, category: e.target.value })} className="w-full appearance-none bg-transparent text-[17px] font-bold text-navy focus:outline-none">{SERVICE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select><p className="text-[13px] text-muted">Catégorie du service</p></div>
             <ChevronRight size={20} className="text-muted" aria-hidden />
           </div>
-          <div className="grid grid-cols-2 gap-3"><Field label="Rendez-vous" value={v.appointment} onChange={set('appointment')} placeholder="Samedi 9 h" /><Field label="Budget max (FCFA)" inputMode="numeric" value={v.budget} onChange={set('budget')} placeholder="20 000" /></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Date et heure du rendez-vous" type="datetime-local" min={minDateTime} value={v.appointment} onChange={set('appointment')} /><Field label="Budget max (FCFA)" inputMode="numeric" value={v.budget} onChange={set('budget')} placeholder="20 000" /></div>
           <Field label="Lieu" value={v.location} onChange={set('location')} placeholder="Tokoin, Lomé" />
           <Area label="Description" value={v.description} onChange={set('description')} placeholder="Fuite sous l’évier de la cuisine" />
         </>)}
@@ -241,6 +256,7 @@ export function OffersPage() {
   const r = req.data; const list = offers.data?.data ?? [];
   const reviewsQs = useQueries({ queries: list.map((o) => ({ queryKey: ['reviews', o.intervenant_id], queryFn: () => Api.intervenantReviews(o.intervenant_id) })) });
   if (req.isLoading || offers.isLoading) return <Screen title="Offres reçues" nav><Loading /></Screen>;
+  if (req.isError || offers.isError) return <Screen title="Offres reçues" nav><ErrorNote>{((req.error ?? offers.error) as Error).message}</ErrorNote></Screen>;
   if (!r) return <Screen title="Offres reçues" nav><ErrorNote>Demande introuvable.</ErrorNote></Screen>;
   if (r.status === 'attribuee' || r.status === 'terminee') return <AlreadyAssigned id={rid} />;
   if (list.length === 0) {
@@ -269,6 +285,12 @@ export function OffersPage() {
           );
         })}
       </div>
+      {r.status === 'publiee' && (
+        <div className="pb-6">
+          <Button variant="secondary" onClick={() => cancel.mutate()} loading={cancel.isPending}>Annuler la demande</Button>
+          {cancel.isError && <div className="mt-3"><ErrorNote>{(cancel.error as Error).message}</ErrorNote></div>}
+        </div>
+      )}
     </Screen>
   );
 }
@@ -316,4 +338,4 @@ export function OfferProfilePage() {
 }
 const Stat2 = ({ k, v }: { k: string; v: string }) => <div className="row"><span className="text-[16px] font-bold text-navy">{k}</span><span className="text-[16px] text-ink">{v}</span></div>;
 export const Stars = ({ n }: { n: number }) => <span role="img" aria-label={`${n} étoiles sur 5`} className="text-[16px] tracking-wide text-[#ecc94b]">{'★'.repeat(n)}<span className="text-line">{'★'.repeat(5 - n)}</span></span>;
-const daysAgo = (iso: string) => { const d = Math.round((Date.now() - new Date(iso).getTime()) / 864e5); return d <= 0 ? 'Aujourd’hui' : `Il y a ${d} j`; };
+export const daysAgo = (iso: string) => { const d = Math.round((Date.now() - new Date(iso).getTime()) / 864e5); return d <= 0 ? 'Aujourd’hui' : `Il y a ${d} j`; };

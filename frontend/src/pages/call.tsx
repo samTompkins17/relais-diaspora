@@ -6,6 +6,7 @@ import { Api, ApiError, USE_MOCK } from '@/api/client';
 import { mmss } from '@/lib/format';
 import { useMission } from '@/pages/mission';
 
+// Gère la connexion LiveKit et détache ses ressources audio même si l'écran est quitté prématurément.
 export function CallPage() {
   const id = Number(useParams().id); const nav = useNavigate();
   const { mission, request } = useMission(id);
@@ -30,6 +31,7 @@ export function CallPage() {
         setErr(e instanceof ApiError ? e.friendly : (e as Error).name === 'NotAllowedError' ? 'Le micro est refusé. Autorisez-le dans votre navigateur (HTTPS requis).' : 'Appel impossible pour le moment.');
       }
     })();
+    // Évite qu'une connexion asynchrone terminée après démontage modifie l'écran.
     return () => { dead = true; r.disconnect(); };
   }, [id, nav]);
   useEffect(() => { if (state !== 'appel') return; const t = setInterval(() => setSecs((s) => s + 1), 1000); return () => clearInterval(t); }, [state]);

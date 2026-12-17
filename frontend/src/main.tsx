@@ -12,11 +12,12 @@ import { DraftProvider } from '@/lib/draft';
 import App from './App';
 import './index.css';
 
+// Cache réseau partagé : les erreurs API déterminent les retries et les lectures hors connexion.
 const queryClient = new QueryClient({
   queryCache: new QueryCache({ onSuccess: () => { try { localStorage.setItem('rd_last_sync', new Date().toISOString()); } catch { /* ignoré */ } } }),
   defaultOptions: { queries: { staleTime: 15_000, gcTime: 7 * 86_400_000, networkMode: 'offlineFirst', retry: (n, e) => !(e instanceof ApiError && e.status > 0 && e.status < 500) && n < 2 } },
 });
-// Les missions déjà consultées restent lisibles hors connexion (IndexedDB) — F14
+// Persiste les données utiles au suivi pour garder les missions déjà consultées lisibles hors connexion.
 const persister: Persister = {
   persistClient: (c: PersistedClient) => set('rd-query-cache', c),
   restoreClient: () => get<PersistedClient>('rd-query-cache'),

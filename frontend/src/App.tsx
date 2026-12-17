@@ -4,6 +4,7 @@ import { useAuth, homePath } from '@/lib/auth';
 import type { UserRole } from '@/api/types';
 import { Loading } from '@/ui';
 
+// Les pages sont chargées à la demande ; Guard centralise les contrôles d'accès par rôle.
 const LoginPage = lazy(() => import('@/pages/auth').then((m) => ({ default: m.LoginPage })));
 const OtpPage = lazy(() => import('@/pages/auth').then((m) => ({ default: m.OtpPage })));
 const RegisterPage = lazy(() => import('@/pages/auth').then((m) => ({ default: m.RegisterPage })));
@@ -34,8 +35,10 @@ const BecomeIntervenantPage = lazy(() => import('@/pages/intervenant').then((m) 
 const DeliverCodePage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.DeliverCodePage })));
 const IntervenantMissionPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.IntervenantMissionPage })));
 const IntervenantRequestsPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.IntervenantRequestsPage })));
+const IntervenantReviewsPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.IntervenantReviewsPage })));
 const MakeOfferPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.MakeOfferPage })));
 const MyOffersPage = lazy(() => import('@/pages/intervenant').then((m) => ({ default: m.MyOffersPage })));
+const AdminAuditLogsPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AdminAuditLogsPage })));
 const AdminHomePage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AdminHomePage })));
 const AdminRolePage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AdminRolePage })));
 const AdminSettingsPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.AdminSettingsPage })));
@@ -45,6 +48,7 @@ const AlertsPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.
 const DisputeDetailPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.DisputeDetailPage })));
 const DisputesPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.DisputesPage })));
 const ModIntervenantsPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.ModIntervenantsPage })));
+const ModMissionsPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.ModMissionsPage })));
 const ModValidationPage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.ModValidationPage })));
 const StaffHomePage = lazy(() => import('@/pages/staff').then((m) => ({ default: m.StaffHomePage })));
 
@@ -97,6 +101,7 @@ export default function App() {
       <Route path="/i/demandes" element={g(I, <IntervenantRequestsPage />)} />
       <Route path="/i/demandes/:id" element={g(I, <MakeOfferPage />)} />
       <Route path="/i/offres" element={g(I, <MyOffersPage />)} />
+      <Route path="/i/avis" element={g(I, <IntervenantReviewsPage />)} />
       <Route path="/i/missions/:id" element={g(I, <IntervenantMissionPage />)} />
       <Route path="/i/missions/:id/code" element={g(I, <DeliverCodePage />)} />
       <Route path="/i/missions/:id/litige" element={g(I, <OpenDisputePage who="intervenant" />)} />
@@ -104,12 +109,14 @@ export default function App() {
       <Route path="/r/accueil" element={g(R, <StaffHomePage />)} />
       <Route path="/r/intervenants" element={g(R, <ModIntervenantsPage />)} />
       <Route path="/r/intervenants/:id" element={g(R, <ModValidationPage />)} />
+      <Route path="/r/missions" element={g(R, <ModMissionsPage />)} />
       <Route path="/r/alertes" element={g(R, <AlertsPage />)} />
       <Route path="/r/alertes/:id" element={g(R, <AlertDetailPage />)} />
       <Route path="/r/litiges" element={g(R, <DisputesPage />)} />
       <Route path="/r/litiges/:id" element={g(R, <DisputeDetailPage />)} />
 
       <Route path="/a/accueil" element={g(A, <AdminHomePage />)} />
+      <Route path="/a/journal" element={g(A, <AdminAuditLogsPage />)} />
       <Route path="/a/utilisateurs" element={g(A, <AdminUsersPage />)} />
       <Route path="/a/utilisateurs/:id" element={g(A, <AdminRolePage />)} />
       <Route path="/a/parametres" element={g(A, <AdminSettingsPage />)} />

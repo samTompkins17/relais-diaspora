@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Serveur simulé en mémoire (VITE_USE_MOCK=true) : permet de démontrer tous les écrans sans back-end.
  * Comptes : ama@exemple.com (client), koffi@exemple.com (intervenant), responsable@exemple.com, admin@exemple.com
@@ -35,13 +36,13 @@ const users: DbUser[] = [
 users.filter((u) => u.role === 'intervenant').forEach((u) => {
   u.profile = { user_id: u.id, pseudonym: u.pseudonym, specialty_type: u.specialty!, document_file_id: 100 + u.id, status: u.status === 'actif' ? 'valide' : 'en_attente', rejection_reason: null };
 });
-let requests: T.RequestDto[] = [
+const requests: T.RequestDto[] = [
   { id: 103, client_id: 1, type: 'course', title: 'Courses du marché', description: 'Courses au marché', status: 'attribuee', selected_offer_id: 507, location: 'Lomé', deadline: 'Demain', budget_max: 15000, items: [{ label: 'Courses du marché', quantity: 1 }], created_at: now() },
   { id: 102, client_id: 1, type: 'service', title: 'Plomberie, cuisine', description: 'Réparer la plomberie de la cuisine', status: 'publiee', category: 'Plomberie', location: 'Lomé', created_at: now() },
   { id: 101, client_id: 1, type: 'maison', title: 'Gardiennage d’une maison', description: 'Gardiennage et entretien', status: 'publiee', address: 'Lomé', created_at: now() },
   { id: 104, client_id: 1, type: 'service', title: 'Plomberie, cuisine', description: 'Réparer la plomberie de la cuisine', status: 'terminee', selected_offer_id: 510, category: 'Plomberie', location: 'Lomé', created_at: demoDate(1, 10, 0) },
 ];
-let offers: T.Offer[] = [
+const offers: T.Offer[] = [
   { id: 510, request_id: 104, intervenant_id: 5, intervenant_pseudonym: 'Afi', price: 14000, estimated_delay_hours: 24, status: 'retenue', created_at: demoDate(1, 9, 0) },
   ...[101, 102].flatMap((request_id, requestIndex) => [2, 4, 5].map((intervenant_id, offerIndex) => ({
     id: 501 + requestIndex * 3 + offerIndex,
@@ -64,7 +65,7 @@ let offers: T.Offer[] = [
     created_at: now(),
   })),
 ];
-let missions: (T.Mission & { steps: T.MissionStep[]; code: string; attempts: number })[] = [
+const missions: (T.Mission & { steps: T.MissionStep[]; code: string; attempts: number })[] = [
   {
     id: 602,
     request_id: 104,
@@ -91,15 +92,15 @@ let missions: (T.Mission & { steps: T.MissionStep[]; code: string; attempts: num
     attempts: 0,
   },
 ];
-let payments: T.Payment[] = [{ id: 701, mission_id: 601, amount: 12500, currency: 'XOF', status: 'litige' }];
-let messages: T.Message[] = [
+const payments: T.Payment[] = [{ id: 701, mission_id: 601, amount: 12500, currency: 'XOF', status: 'litige' }];
+const messages: T.Message[] = [
   { id: 801, mission_id: 601, content: 'Je vous attends au marché.', masked: false, sender: { id: 2, pseudonym: 'Koffi' }, created_at: demoDate(0, 9, 37) },
   { id: 802, mission_id: 601, content: 'Je suis devant le marché.', masked: false, sender: { id: 2, pseudonym: 'Koffi' }, created_at: demoDate(0, 9, 42) },
   { id: 804, mission_id: 601, content: 'J’ai livré les courses.', masked: false, sender: { id: 2, pseudonym: 'Koffi' }, created_at: demoDate(0, 9, 50) },
   { id: 805, mission_id: 601, content: 'La marque demandée n’était pas disponible.', masked: false, sender: { id: 1, pseudonym: 'Samuel' }, created_at: demoDate(0, 9, 55) },
   { id: 803, mission_id: 602, content: 'Le devis est prêt, je peux passer samedi.', masked: false, sender: { id: 5, pseudonym: 'Afi' }, created_at: demoDate(1, 14, 0) },
 ];
-let disputes: T.DisputeDetail[] = [{
+const disputes: T.DisputeDetail[] = [{
   id: 901,
   payment_id: 701,
   opened_by: 1,
@@ -113,8 +114,8 @@ let disputes: T.DisputeDetail[] = [{
   ],
   messages: messages.filter((m) => m.mission_id === 601),
 }];
-let alerts: T.Alert[] = [{ id: 1, type: 'Numéro détecté', detection_log_id: 1, status: 'ouverte', source: 'Chat de mission', score: 0.86 }, { id: 2, type: 'Contact dans une description', detection_log_id: 2, status: 'ouverte', source: 'Demande', score: 0.74 }];
-let reviews: T.Review[] = [
+const alerts: T.Alert[] = [{ id: 1, type: 'Numéro détecté', detection_log_id: 1, status: 'ouverte', source: 'Chat de mission', score: 0.86 }, { id: 2, type: 'Contact dans une description', detection_log_id: 2, status: 'ouverte', source: 'Demande', score: 0.74 }];
+const reviews: T.Review[] = [
   { id: 1, mission_id: 90, author_id: 1, author_pseudonym: 'Samuel', intervenant_id: 2, rating: 4, comment: 'Livraison à temps, vous pouvez le faire confiance', created_at: new Date(Date.now() - 3 * 864e5).toISOString() },
   { id: 2, mission_id: 91, author_id: 1, author_pseudonym: 'Samuel', intervenant_id: 2, rating: 5, comment: 'Tout était en forme 👌👍', created_at: new Date(Date.now() - 5 * 864e5).toISOString() },
 ];
@@ -130,8 +131,10 @@ let files = 0;
 const PHONE = /(\+?\d[\d\s.\-()]{6,}\d)|(\b(neuf|zéro|zero|un|deux|trois|quatre|cinq|six|sept|huit)\b(\s+\b(neuf|zéro|zero|un|deux|trois|quatre|cinq|six|sept|huit)\b){3,})/i;
 const EMAIL = /([\w.-]+\s?(@|arobase)\s?[\w.-]+)|whats?app|telegram|facebook|instagram/i;
 
+import { tokenStore } from './client';
+
 function me(): DbUser {
-  const t = localStorage.getItem('rd_token');
+  const t = tokenStore.get();
   const u = t && users.find((x) => `mock-${x.id}` === t);
   return u || fail(401, 'Non authentifié.');
 }
@@ -151,6 +154,7 @@ type Handler = (p: { params: string[]; body: any; query: Record<string, any>; fo
 const routes: [string, RegExp, Handler][] = [];
 const on = (m: string, path: string, h: Handler) => routes.push([m, new RegExp('^' + path.replace(/:id/g, '(\\d+)') + '$'), h]);
 
+// Les handlers gardent l'état en mémoire et reproduisent les réponses utilisées par le client API.
 on('POST', '/auth/register', ({ body }) => {
   if (users.some((u) => u.email === body.email)) fail(422, 'Données invalides.', { email: ['Cet e-mail est déjà utilisé.'] });
   const u: DbUser = { id: id(), pseudonym: body.pseudonym, email: body.email, password: body.password, role: body.role, status: body.role === 'intervenant' ? 'en_attente' : 'actif' };
@@ -179,6 +183,7 @@ on('POST', '/intervenants/verification-document', ({ body }) => {
   u.profile = { user_id: u.id, pseudonym: u.pseudonym, specialty_type: body.specialty_type, document_file_id: body.file_id, status: 'en_attente', rejection_reason: null };
   u.status = 'en_attente'; return u.profile;
 });
+on('GET', '/intervenants/me', () => { const u = me(); return u.profile ?? fail(404, 'Profil intervenant introuvable.'); });
 on('GET', '/intervenants/:id/reviews', ({ params }) => {
   const list = reviews.filter((r) => r.intervenant_id === +params[0]);
   return { data: list, summary: { average: 4.5, count: list.length, completed_missions: 27 } };
@@ -261,13 +266,20 @@ on('POST', '/payments', ({ body }) => {
   const m = missions.find((x) => x.id === body.mission_id) ?? fail(404, 'Introuvable.');
   const ex = payments.find((p) => p.mission_id === m.id && p.status !== 'echec' && !body.milestone_id);
   if (ex) return ex;
-  const p: T.Payment = { id: id(), mission_id: m.id, milestone_id: body.milestone_id ?? null, amount: offerOf(m).price, currency: 'XOF', status: 'attente_fonds', provider_reference: null };
+  const p: T.Payment = { id: id(), mission_id: m.id, milestone_id: body.milestone_id ?? null, amount: offerOf(m).price, currency: 'XOF', status: 'initie', provider_reference: null };
   payments.push(p); return p;
 });
 on('GET', '/payments/:id', ({ params }) => payments.find((p) => p.id === +params[0]) ?? fail(404, 'Introuvable.'));
+on('POST', '/payments/:id/resend-otp', ({ params }) => {
+  const p = payments.find((x) => x.id === +params[0]) ?? fail(404, 'Introuvable.');
+  if (p.status !== 'initie') fail(409, 'Ce paiement n’attend plus de code de confirmation.');
+  return { expires_at: new Date(Date.now() + 300000).toISOString(), otp_code: OTP };
+});
 on('POST', '/payments/:id/verify-otp', ({ params, body }) => {
-  const p = payments.find((x) => x.id === +params[0])!;
-  if (body.otp_code !== OTP) { p.status = 'echec'; fail(422, 'Code incorrect.', { otp_code: ['Code incorrect.'] }); }
+  const p = payments.find((x) => x.id === +params[0]) ?? fail(404, 'Introuvable.');
+  if (p.status !== 'initie') fail(409, 'Ce paiement n’attend plus de code de confirmation.');
+  if (body.otp_code !== OTP) fail(422, 'Code incorrect.', { otp_code: ['Code incorrect.'] });
+  p.status = 'attente_fonds';
   setTimeout(() => { p.status = 'sequestre'; p.provider_reference = `RD-${String(p.id).padStart(6, '0')}`; const m = missions.find((x) => x.id === p.mission_id)!; if (m.status === 'attribuee') m.status = 'en_cours'; }, 1200);
   return p;
 });
@@ -302,6 +314,12 @@ on('GET', '/admin/users', ({ query }) => page(users.filter((u) => (!query.role |
 on('PATCH', '/admin/users/:id', ({ params, body }) => Object.assign(users.find((u) => u.id === +params[0])!, body));
 on('GET', '/admin/settings', () => ({ data: settings }));
 on('PATCH', '/admin/settings', ({ body }) => { settings = settings.map((s) => (s.key === body.key ? body : s)); return body; });
+on('GET', '/moderation/missions', ({ query }) => page(missions.filter((m) => !query.status || m.status === query.status).map((m) => ({ id: m.id, request_id: m.request_id, offer_id: m.offer_id, status: m.status, code_used_at: m.code_used_at, closed_at: m.closed_at }))));
+const auditLogs: T.AuditLog[] = [
+  { id: 1, admin_id: 7, action: 'user.update', target: 'user:8', before: { role: 'intervenant', status: 'actif' }, after: { role: 'intervenant', status: 'en_attente' }, created_at: demoDate(0, 9, 12) },
+  { id: 2, admin_id: 7, action: 'setting.update', target: 'setting:dispute_delay_hours', before: { value: '48' }, after: { value: '72' }, created_at: demoDate(1, 16, 40) },
+];
+on('GET', '/admin/audit-logs', () => page(auditLogs.slice().reverse()));
 
 export async function mockRequest(method: string, path: string, opts: ReqOpts) {
   await wait();

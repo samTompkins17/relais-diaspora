@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, Bell, Check, ChevronRight, Download, Lock, LockKeyhole, Phone, Shield, UserRound } from 'lucide-react';
+import { AlertTriangle, Bell, Check, ChevronRight, Download, Lock, LockKeyhole, Phone, Shield, Star, UserRound } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { roleLabel } from '@/lib/format';
 import { useOnline } from '@/lib/online';
 import { Avatar, Button, Field, Screen, Tile } from '@/ui';
 
+// Écrans transverses accessibles depuis les différents espaces utilisateur.
 /* ---------- 29 · Profil ---------- */
 const MENU = [
   { to: '/profil/informations', label: 'Mes informations', icon: UserRound, tone: 'navy' },
@@ -14,13 +15,15 @@ const MENU = [
   { to: '/profil/donnees', label: 'Mes données et suppression', icon: LockKeyhole, tone: 'leaf' },
   { to: '/profil/aide', label: 'Aide et signalement', icon: Shield, tone: 'navy' },
 ] as const;
+const INTERVENANT_REVIEWS = { to: '/i/avis', label: 'Mes avis', icon: Star, tone: 'brand' } as const;
 export function ProfilePage() {
   const { user, signOut } = useAuth(); const nav = useNavigate();
   if (!user) return null;
+  const menu = user.role === 'intervenant' ? [MENU[0], INTERVENANT_REVIEWS, ...MENU.slice(1)] : MENU;
   return (
     <Screen title="Profil" nav footer={<Button variant="secondary" onClick={async () => { await signOut(); nav('/connexion', { replace: true }); }}>Se déconnecter</Button>}>
       <div className="card flex items-center gap-3.5"><Avatar name={user.pseudonym} size={52} /><div><p className="text-[22px] font-bold text-navy">{user.pseudonym}</p><p className="text-[14px] text-muted">{roleLabel[user.role]} · vos coordonnées restent privées</p></div></div>
-      <ul className="card mt-4 !p-0">{MENU.map((m) => <li key={m.to} className="border-b border-line last:border-0"><Link to={m.to} className="focus-ring flex min-h-14 items-center justify-between gap-3 px-4 text-[17px] font-medium text-ink"><span className="flex min-w-0 flex-1 items-center gap-3"><Tile icon={m.icon} tone={m.tone} size={34} /><span>{m.label}</span></span><ChevronRight size={20} className="shrink-0 text-muted" aria-hidden /></Link></li>)}</ul>
+      <ul className="card mt-4 !p-0">{menu.map((m) => <li key={m.to} className="border-b border-line last:border-0"><Link to={m.to} className="focus-ring flex min-h-14 items-center justify-between gap-3 px-4 text-[17px] font-medium text-ink"><span className="flex min-w-0 flex-1 items-center gap-3"><Tile icon={m.icon} tone={m.tone} size={34} /><span>{m.label}</span></span><ChevronRight size={20} className="shrink-0 text-muted" aria-hidden /></Link></li>)}</ul>
     </Screen>
   );
 }

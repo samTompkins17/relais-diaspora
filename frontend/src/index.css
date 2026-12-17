@@ -7,7 +7,7 @@ html, body, #root { min-height: 100%; }
 body { font-family: 'Inter Variable', Inter, system-ui, sans-serif; background: #dfe3ec; color: #2d3748; -webkit-tap-highlight-color: transparent; }
 
 @layer components {
-  .shell { @apply relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-page md:shadow-2xl; }
+  .shell { @apply relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-clip bg-page md:shadow-2xl; }
   .h1 { @apply text-[32px] font-extrabold leading-[1.05] tracking-[-0.02em] text-navy; }
   .label { @apply mb-1.5 mt-4 block text-[13px] uppercase tracking-[0.04em] text-muted; }
   .input { @apply h-12 w-full rounded-field border border-field bg-white px-3.5 text-[17px] text-ink placeholder:text-[#5f6b7d] focus:outline-none focus-visible:ring-2 focus-visible:ring-navy; }
@@ -22,6 +22,8 @@ body { font-family: 'Inter Variable', Inter, system-ui, sans-serif; background: 
   .badge-leaf { @apply bg-leaf-pale text-leaf; }
   .badge-danger { @apply bg-[#fed7d7] text-danger; }
   .row { @apply flex items-center justify-between gap-3 border-b border-line py-3 last:border-b-0; }
+  .row > * { @apply min-w-0; }
+  .row > span:last-child { overflow-wrap: anywhere; text-align: right; }
   .note { @apply text-[13px] leading-snug text-muted; }
   .focus-ring { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy; }
 }

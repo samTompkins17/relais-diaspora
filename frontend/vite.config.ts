@@ -7,7 +7,11 @@ export default defineConfig({
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
   server: {
     port: 5173,
-    proxy: { '/api': { target: process.env.VITE_API_PROXY ?? 'http://127.0.0.1:8000', changeOrigin: true } },
+    proxy: {
+      '/api': { target: process.env.VITE_API_PROXY ?? 'http://localhost', changeOrigin: true },
+      // WebSockets Reverb (/app/{key}) en dev local : php artisan reverb:start
+      '/app': { target: process.env.VITE_REVERB_PROXY ?? 'ws://localhost', ws: true, changeOrigin: true },
+    },
   },
   plugins: [
     react(),
@@ -39,7 +43,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Missions, étapes, reçus : consultables sans réseau (F14)
-            urlPattern: ({ url, request }) =>
+            urlPattern: ({ url, request }: { url: URL; request: Request }) =>
               request.method === 'GET' &&
               /\/api\/v1\/(missions|requests|payments)/.test(url.pathname),
             handler: 'NetworkFirst',

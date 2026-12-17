@@ -4,13 +4,16 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { Phone, Send, ShieldCheck, LockKeyhole, AlertOctagon } from 'lucide-react';
 import { Api, ApiError, USE_MOCK } from '@/api/client';
 import { useAuth } from '@/lib/auth';
+import { getEcho } from '@/lib/realtime';
 import { dayShort, hhmm } from '@/lib/format';
 import { Avatar, Button, ErrorNote, Loading, Empty, Screen } from '@/ui';
 import { useMission } from '@/pages/mission';
 
 const ACK = 'rd_chat_ack';
+// Le consentement à la règle de confidentialité ne s'affiche qu'une fois par navigateur.
 export const chatAcknowledged = () => { try { return localStorage.getItem(ACK) === '1'; } catch { return true; } };
 
+// Liste des conversations et chat de mission ; les événements Reverb rafraîchissent les caches concernés.
 /* ---------- 28 · Messages ---------- */
 export function MessagesPage() {
   const { user } = useAuth();
@@ -19,12 +22,28 @@ export function MessagesPage() {
   const msgs = useQueries({ queries: list.map((m) => ({ queryKey: ['messages', m.id], queryFn: () => Api.messages(m.id), refetchInterval: 15000 })) });
   const reqs = useQueries({ queries: list.map((m) => ({ queryKey: ['request', m.request_id], queryFn: () => Api.request(m.request_id) })) });
   const details = useQueries({ queries: list.map((m) => ({ queryKey: ['mission', m.id], queryFn: () => Api.mission(m.id) })) });
+  // Temps réel : un message ou une étape sur n'importe quelle mission liste actualise l'aperçu.
+  const missionIds = list.map((m) => m.id).join(',');
+  const qc = useQueryClient();
+  useEffect(() => {
+    const echo = getEcho();
+    if (!echo || !missionIds) return;
+    const channels = missionIds.split(',').map((s) => {
+      const mid = Number(s);
+      const ch = echo.private(`mission.${mid}`);
+      ch.listen('.message.sent', () => qc.invalidateQueries({ queryKey: ['messages', mid] }));
+      ch.listen('.mission.step', () => qc.invalidateQueries({ queryKey: ['missions'] }));
+      ch.listen('.payment.updated', () => qc.invalidateQueries({ queryKey: ['missions'] }));
+      return `mission.${mid}`;
+    });
+    return () => channels.forEach((c) => echo.leave(c));
+  }, [missionIds, qc]);
   const supportLink = USE_MOCK && (
     <li>
       <Link to="/profil/aide" className="card focus-ring flex items-center gap-3 !p-3.5">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#e8eef7] text-[18px] font-bold text-navy">S</span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-bold text-navy">Support Relais</span>
+          <span className="block text-[15px] font-bold text-navy">Support</span>
           <span className="mt-0.5 block text-[13px] text-brand">Aide et sécurité</span>
           <span className="mt-1 block truncate text-[13px] text-muted">Nous avons reçu votre signalement.</span>
         </span>
@@ -127,7 +146,7 @@ export function ChatPage() {
           if (m.masked) return <p key={m.id} className="mx-auto my-3 flex max-w-[300px] items-start gap-2 rounded-field bg-sun-pale px-3 py-2.5 text-[13px] text-sun-ink"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden />Message masqué : les coordonnées personnelles ne peuvent pas être échangées.</p>;
           return (
             <div key={m.id} className={`mb-2.5 flex ${mine ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[80%] rounded-[18px] px-3.5 py-2.5 text-[15px] leading-snug ${mine ? 'rounded-br-md bg-navy text-white' : 'rounded-bl-md bg-white text-ink shadow-card'}`}>
+              <div className={`max-w-[80%] rounded-[18px] px-3.5 py-2.5 text-[15px] leading-snug [overflow-wrap:anywhere] ${mine ? 'rounded-br-md bg-navy text-white' : 'rounded-bl-md bg-white text-ink shadow-card'}`}>
                 {m.content}<span className={`mt-1 block text-right text-[11px] ${mine ? 'text-white/70' : 'text-muted'}`}>{hhmm(m.created_at)}</span>
               </div>
             </div>

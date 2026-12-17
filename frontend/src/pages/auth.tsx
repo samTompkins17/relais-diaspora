@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link, Navigate } from 'react-router-dom';
 import { Lock, ShieldCheck } from 'lucide-react';
-import { Api, ApiError } from '@/api/client';
+import { Api, ApiError, USE_MOCK } from '@/api/client';
 import { useAuth, homePath } from '@/lib/auth';
 import { isEmail, mmss } from '@/lib/format';
 import { Button, ErrorNote, Field, OtpBoxes, Screen, Segmented, FooterStack } from '@/ui';
@@ -15,6 +15,7 @@ const DEMO_ACCOUNTS = [
   { label: 'Administrateur', email: 'admin@exemple.com' },
 ] as const;
 
+// Regroupe connexion, inscription et validation OTP pour partager les mêmes règles d'authentification.
 /* ---------- 1 · Connexion ---------- */
 export function LoginPage() {
   const nav = useNavigate();
@@ -54,11 +55,11 @@ export function LoginPage() {
         <Button type="submit" loading={busy} className="mt-5">Se connecter</Button>
         </form>
         <p className="mt-4 text-center text-[13px] text-muted">Pas de compte ? <Link to="/inscription" className="font-semibold text-navy underline">Créer un compte</Link></p>
-        {(import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'local') && (
+        {USE_MOCK && (
           <details open className="mt-4 rounded-card border border-line bg-white px-3.5 py-3 text-[13px] text-navy">
             <summary className="cursor-pointer font-semibold">Comptes de démonstration</summary>
             <p className="mt-2 text-[12px] leading-snug text-muted">
-              Mot de passe : {DEMO_PASSWORD} · Aucun SMS réel, le code s’affiche à l’écran.
+              Mot de passe : {DEMO_PASSWORD} · Le code s’affichera à l’écran.
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {DEMO_ACCOUNTS.map(({ label, email: demoEmail }) => (
@@ -122,7 +123,7 @@ export function RegisterPage() {
 /* ---------- 51 à 55 · Code OTP ---------- */
 export function OtpPage() {
   const nav = useNavigate();
-  const { state } = useLocation() as { state?: { challenge: { challenge_id: string; expires_at: string }; mode: 'connexion' | 'inscription' } };
+  const { state } = useLocation() as { state?: { challenge: { challenge_id: string; expires_at: string; otp_code?: string }; mode: 'connexion' | 'inscription' } };
   const { signIn } = useAuth();
   const [challenge, setChallenge] = useState(state?.challenge);
   const [code, setCode] = useState('');
@@ -133,9 +134,7 @@ export function OtpPage() {
   const [left, setLeft] = useState(OTP_RESEND_COOLDOWN);
   const [expired, setExpired] = useState(false);
   const mode = state?.mode ?? 'connexion';
-  const demo = (import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'local')
-    ? import.meta.env.VITE_DEMO_OTP as string | undefined
-    : undefined;
+  const demo = USE_MOCK ? '482915' : challenge?.otp_code;
 
   useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((l) => l - 1), 1000); return () => clearTimeout(t); }, [left]);
   useEffect(() => {
@@ -159,6 +158,7 @@ export function OtpPage() {
     }
     finally { setResending(false); }
   };
+  // Après une expiration, le bouton principal renvoie un nouveau challenge au lieu de vérifier l'ancien.
   const verify = async () => {
     if (expired) return resend();
     setBusy(true);

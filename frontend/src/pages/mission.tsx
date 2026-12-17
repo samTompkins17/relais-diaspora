@@ -2,15 +2,31 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Check, ChevronRight, Hourglass, MessageCircle, ShieldCheck, Lock } from 'lucide-react';
-import { Api, ApiError } from '@/api/client';
+import { Api, ApiError, USE_MOCK } from '@/api/client';
 import type { MissionDetail } from '@/api/types';
+import { getEcho } from '@/lib/realtime';
 import { fcfa, hoursLeft, timeAgo } from '@/lib/format';
 import { Area, Avatar, Badge, Button, ErrorNote, FooterStack, Loading, OtpBoxes, Screen, Warn } from '@/ui';
 import { Stars } from '@/pages/client';
 
+// Écrans du cycle de mission côté client ; useMission partage ses données avec les autres parcours.
 export function useMission(id: number) {
+  const qc = useQueryClient();
   const m = useQuery({ queryKey: ['mission', id], queryFn: () => Api.mission(id), refetchInterval: 8000 });
   const r = useQuery({ queryKey: ['request', m.data?.request_id], queryFn: () => Api.request(m.data!.request_id), enabled: !!m.data });
+  // Temps réel : le canal privé de la mission pousse messages, étapes et paiements.
+  // Le refetchInterval reste en place comme filet de sécurité si Reverb est injoignable.
+  useEffect(() => {
+    if (!id || Number.isNaN(id)) return;
+    const echo = getEcho();
+    if (!echo) return;
+    const channel = `mission.${id}`;
+    const ch = echo.private(channel);
+    ch.listen('.message.sent', () => qc.invalidateQueries({ queryKey: ['messages', id] }));
+    ch.listen('.mission.step', () => { qc.invalidateQueries({ queryKey: ['mission', id] }); qc.invalidateQueries({ queryKey: ['missions'] }); });
+    ch.listen('.payment.updated', () => { qc.invalidateQueries({ queryKey: ['mission', id] }); qc.invalidateQueries({ queryKey: ['receipt'] }); });
+    return () => { echo.leave(channel); };
+  }, [id, qc]);
   return { mission: m.data, request: r.data, isLoading: m.isLoading, error: m.error as Error | null };
 }
 const refRD = (id?: number, ref?: string | null) => ref ?? `RD-${String(id ?? 0).padStart(6, '0')}`;
@@ -32,7 +48,19 @@ export function MissionPage() {
   if (isLoading) return <Screen title="Mission en cours" nav><Loading /></Screen>;
   if (!mission) return <Screen title="Mission" nav><ErrorNote>{error?.message ?? 'Mission introuvable.'}</ErrorNote></Screen>;
   const p = mission.payment;
-  if (!p || p.status === 'initie' || p.status === 'attente_fonds') return <Navigate to={`/missions/${id}/paiement`} replace />;
+  if (!p || p.status === 'initie') return <Navigate to={`/missions/${id}/paiement`} replace />;
+  if (p.status === 'attente_fonds') {
+    return (
+      <Screen title="Paiement en cours" nav>
+        <div role="status" aria-live="polite" className="card mt-8 text-center">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-navy/10 text-navy"><Hourglass size={26} aria-hidden /></span>
+          <h2 className="mt-4 text-[20px] font-bold text-navy">Confirmation du paiement</h2>
+          <p className="mt-2 text-[15px] leading-snug text-muted">Votre code a été validé. Le paiement est en cours de confirmation : les fonds seront placés en séquestre automatiquement, sans action de l’intervenant.</p>
+          <p className="note mt-3">Cette page se met à jour automatiquement.</p>
+        </div>
+      </Screen>
+    );
+  }
   if (p.status === 'echec') return <Navigate to={`/missions/${id}/paiement/echec`} replace />;
   if (p.status === 'litige') return <DisputeOngoing mission={mission} title={request?.title} />;
   if (p.status === 'versement_envoye' || p.status === 'attente_confirmation') return <PayoutInProgress mission={mission} />;
@@ -108,37 +136,65 @@ export function PaymentPage() {
   const { mission, request } = useMission(id);
   const [paymentId, setPaymentId] = useState<number>();
   const [code, setCode] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendLeft, setResendLeft] = useState(30);
+  const [paymentOtp, setPaymentOtp] = useState<string | undefined>();
   const started = useRef(false);
-  const demo = (import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'local')
-    ? import.meta.env.VITE_DEMO_OTP as string | undefined
-    : undefined;
+  const demo = USE_MOCK ? '482915' : (((import.meta.env.VITE_DEMO_OTP as string | undefined) ?? '').trim() || undefined);
+
+  useEffect(() => {
+    if (resendLeft <= 0) return;
+    const timer = window.setTimeout(() => setResendLeft((left) => left - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendLeft]);
   const offer = useQuery({ queryKey: ['offers', mission?.request_id], queryFn: () => Api.offers(mission!.request_id), enabled: !!mission });
   const my = offer.data?.data.find((o) => o.id === mission?.offer_id);
 
   useEffect(() => {
     if (!mission || started.current) return; started.current = true;
-    if (mission.payment && !['initie', 'attente_fonds'].includes(mission.payment.status) && mission.payment.status !== 'echec') return void nav(`/missions/${id}`, { replace: true });
+    if (mission.payment?.status === 'attente_fonds') return void nav(`/missions/${id}`, { replace: true });
+    if (mission.payment && !['initie', 'echec'].includes(mission.payment.status)) return void nav(`/missions/${id}`, { replace: true });
+    if (mission.payment?.status === 'initie') return void setPaymentId(mission.payment.id);
+    if (mission.payment?.status === 'echec') sessionStorage.removeItem(keyFor(id));
     let key = sessionStorage.getItem(keyFor(id)); if (!key) { key = crypto.randomUUID(); sessionStorage.setItem(keyFor(id), key); }
     Api.createPayment(id, null, key).then((p) => setPaymentId(p.id)).catch((e) => setErr(e instanceof ApiError ? e.friendly : 'Impossible de préparer le paiement.'));
   }, [mission, id, nav]);
 
+  const resend = async () => {
+    if (!paymentId || resending || resendLeft > 0) return;
+    setResending(true); setErr('');
+    try {
+      const challenge = await Api.resendPaymentOtp(paymentId);
+      setPaymentOtp(challenge.otp_code);
+      setCode('');
+      setResendLeft(30);
+      setErr(challenge.otp_code || USE_MOCK ? 'Un nouveau code de confirmation a été généré.' : 'Un nouveau code a été demandé; consultez le canal de livraison configuré.');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 429) setResendLeft(30);
+      if (e instanceof ApiError && e.status === 409) {
+        await qc.invalidateQueries({ queryKey: ['mission', id] });
+        nav(`/missions/${id}`, { replace: true });
+        return;
+      }
+      setErr(e instanceof ApiError ? e.friendly : 'Impossible de renvoyer le code.');
+    } finally {
+      setResending(false);
+    }
+  };
+
   const pay = async () => {
     if (!paymentId) return; setBusy(true); setErr('');
     try {
-      await Api.verifyPaymentOtp(paymentId, code);
-      for (let i = 0; i < 30; i++) {
-        const p = await Api.payment(paymentId);
-        if (p.status === 'sequestre') { sessionStorage.removeItem(keyFor(id)); await qc.invalidateQueries(); return void nav(`/missions/${id}`, { replace: true }); }
-        if (p.status === 'echec') { sessionStorage.removeItem(keyFor(id)); return void nav(`/missions/${id}/paiement/echec`, { replace: true }); }
-        await new Promise((r) => setTimeout(r, 1000));
-      }
-      setErr('La confirmation du paiement prend plus de temps que prévu. Vous pouvez quitter cet écran : le suivi se mettra à jour.');
+      const payment = await Api.verifyPaymentOtp(paymentId, code);
+      qc.setQueryData<MissionDetail>(['mission', id], (current) => current ? { ...current, payment } : current);
+      sessionStorage.removeItem(keyFor(id));
+      nav(`/missions/${id}`, { replace: true });
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) { setErr('Code incorrect. Vérifiez-le et réessayez.'); setCode(''); }
       else setErr(e instanceof ApiError ? e.friendly : 'Paiement impossible.');
     } finally { setBusy(false); }
   };
-  const name = mission?.counterpart.pseudonym ?? '';
+  const name = my?.intervenant_pseudonym ?? 'votre intervenant';
   const amount = mission?.payment?.amount ?? my?.price ?? 0;
   return (
     <Screen title="Paiement sécurisé" footer={<Button onClick={pay} loading={busy} disabled={code.length < 6 || !paymentId}>Payer {amount ? fcfa(amount) : ''}</Button>}>
@@ -150,8 +206,8 @@ export function PaymentPage() {
       <div className="card mt-3 flex items-center gap-3 !p-3.5"><span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-leaf text-white"><ShieldCheck size={20} aria-hidden /></span><p className="text-[15px] leading-snug text-ink">Fonds gardés en séquestre, versés à {name} après la livraison confirmée.</p></div>
       <span className="label !mt-5">Code de confirmation</span>
       <OtpBoxes value={code} onChange={(v) => { setCode(v); setErr(''); }} />
-      {demo && <p className="note mt-2 px-1">Démo : aucun SMS réel. Code : {demo}</p>}
-      <button className="focus-ring mt-4 min-h-11 px-1 text-[15px] font-bold text-navy underline" onClick={() => setErr('Un nouveau code a été envoyé (simulation).')}>Renvoyer le code</button>
+      {(paymentOtp || demo) && <p className="note mt-2 px-1">Démo locale : aucun SMS réel. Code : {paymentOtp ?? demo}</p>}
+      <button type="button" className="focus-ring mt-4 min-h-11 px-1 text-[15px] font-bold text-navy underline disabled:opacity-50" disabled={!paymentId || resending || resendLeft > 0} onClick={resend}>{resending ? 'Envoi…' : resendLeft > 0 ? `Renvoyer le code dans ${resendLeft} s` : 'Renvoyer le code'}</button>
       <ErrorNote>{err}</ErrorNote>
       {request && <p className="sr-only">Mission : {request.title}</p>}
     </Screen>
@@ -195,7 +251,7 @@ export function OpenDisputePage({ who = 'client' }: { who?: 'client' | 'interven
   const id = Number(useParams().id); const nav = useNavigate(); const qc = useQueryClient();
   const { mission } = useMission(id);
   const [reason, setReason] = useState(''); const [err, setErr] = useState('');
-  const m = useMutation({ mutationFn: () => Api.openDispute(mission!.payment!.id, { reason: reason.trim() }), onSuccess: async () => { await qc.invalidateQueries(); nav(who === 'client' ? `/missions/${id}` : `/i/missions/${id}/versement`, { replace: true }); } });
+  const m = useMutation({ mutationFn: () => Api.openDispute(mission!.payment!.id, { reason: reason.trim() }), onSuccess: async () => { await qc.invalidateQueries(); nav(who === 'client' ? `/missions/${id}` : `/i/missions/${id}`, { replace: true }); } });
   return (
     <Screen title="Ouvrir un litige" footer={<Button onClick={() => (reason.trim().length < 10 ? setErr('Expliquez le problème en quelques mots (10 caractères minimum).') : m.mutate())} loading={m.isPending}>Envoyer le litige</Button>}>
       <p className="px-1 text-[15px] text-muted">Un responsable examinera les preuves de la mission, les messages et le paiement bloqué, puis décidera du versement ou du remboursement.</p>

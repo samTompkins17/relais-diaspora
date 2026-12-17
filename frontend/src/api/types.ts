@@ -1,4 +1,4 @@
-// Types alignés sur openapi.yaml v1.2.0
+// Contrats partagés entre les pages et l'API ; garder ces types alignés sur openapi.yaml.
 export type UserRole = 'client' | 'intervenant' | 'responsable' | 'administrateur';
 export type UserStatus = 'actif' | 'en_attente' | 'rejete' | 'restreint' | 'suspendu';
 export type SpecialtyType = 'livreur' | 'prestataire' | 'gardien';
@@ -11,7 +11,7 @@ export type PaymentStatus =
 
 export interface User { id: number; pseudonym: string; role: UserRole; status: UserStatus; consent_at?: string | null; email?: string; phone?: string }
 export interface AuthResponse { user: User; token: string; token_type: string }
-export interface OtpChallenge { challenge_id: string; expires_at: string }
+export interface OtpChallenge { challenge_id: string; expires_at: string; otp_code?: string }
 export interface IntervenantProfile {
   user_id: number; pseudonym?: string; specialty_type: SpecialtyType; document_file_id: number | null;
   status: 'en_attente' | 'valide' | 'rejete'; rejection_reason: string | null; validated_by?: number | null; validated_at?: string | null;
@@ -39,6 +39,7 @@ export interface Offer {
 }
 export interface Mission { id: number; request_id: number; offer_id: number; status: MissionStatus; code_used_at?: string | null; closed_at?: string | null }
 export interface MissionStep { id: number; mission_id: number; step: 'en_cours' | 'preuve_deposee' | 'en_route' | 'livree'; note?: string | null; file_id?: number | null; created_by: number; created_at: string }
+export interface PaymentOtpChallenge { expires_at: string; otp_code?: string }
 export interface Payment {
   id: number; mission_id: number; milestone_id?: number | null; amount: number; currency: 'XOF'; status: PaymentStatus;
   provider_reference?: string | null; confirmed_client_at?: string | null; confirmed_intervenant_at?: string | null; confirmation_deadline_at?: string | null;
@@ -51,16 +52,28 @@ export interface Review { id: number; mission_id: number; author_id: number; aut
 export interface LedgerEntry { id: number; payment_id: number; type: 'sequestre' | 'sortie_intervenant' | 'remboursement'; amount: number; reference: string; created_at: string }
 export interface PaymentReceipt { payment: Payment; ledger_entries: LedgerEntry[]; issued_at: string; reference: string }
 export interface Dispute { id: number; payment_id: number; opened_by: number; reason: string; status: 'ouvert' | 'tranche'; decided_by?: number | null; decision?: 'versement' | 'remboursement' | null; decided_at?: string | null }
-export interface DisputeDetail extends Dispute { payment: Payment; mission_steps: MissionStep[]; files: FileObject[]; messages: Message[] }
+export interface DisputeDetail extends Dispute {
+  payment: Payment;
+  mission_steps: MissionStep[];
+  files: FileObject[];
+  messages: Message[];
+  mission?: { id: number; statut: string; request_id: number; offer_id: number } | null;
+  request?: { id: number; titre: string; type: string; client_id: number; lieu?: string | null } | null;
+}
 export interface Alert {
   id: number; type: string; detection_log_id: number; status: 'ouverte' | 'traitee'; handled_by?: number | null;
   decision?: 'ignorer' | 'avertir' | 'restreindre' | null; handled_at?: string | null;
   detection?: {
     user_id: number; pseudonym: string; source: 'chat' | 'description' | 'profil' | 'code';
     rules: string[]; score: number; decision: 'autorise' | 'masque'; created_at: string;
+    message_id?: number | null; message_content?: string | null;
   } | null;
   // Champs du serveur mock, conservés pour compatibilité pendant la transition.
   source?: string; score?: number;
 }
 export interface Setting { key: string; value: string }
+export interface AuditLog {
+  id: number; admin_id: number; action: string; target?: string | null;
+  before?: unknown; after?: unknown; created_at: string;
+}
 export interface Page<T> { data: T[]; meta?: { current_page: number; last_page: number; per_page: number; total: number } }

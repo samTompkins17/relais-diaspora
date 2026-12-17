@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+
+// Suit les événements réseau du navigateur ; ne garantit pas que l'API distante soit joignable.
 export function useOnline() {
   const [on, setOn] = useState(() => navigator.onLine);
   useEffect(() => {

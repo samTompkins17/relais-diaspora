@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Camera, Check, ChevronRight, FileUp, Home, Hourglass, Lock, Package, ShoppingCart, Wrench } from 'lucide-react';
 import { Api, ApiError } from '@/api/client';
 import type { Offer, RequestDto, SpecialtyType } from '@/api/types';
 import { useAuth } from '@/lib/auth';
 import { fcfa, num, parseAmount, specialtyLabel, typeLabel } from '@/lib/format';
-import { Area, Badge, Button, Empty, ErrorNote, Field, FooterStack, Loading, OtpBoxes, Pills, Screen, Tile, Warn, typeIcon, typeTone } from '@/ui';
+import { Area, Badge, BrandHeader, Button, Empty, ErrorNote, Field, FooterStack, Loading, OtpBoxes, Pills, Screen, Tile, Warn, typeIcon, typeTone } from '@/ui';
 import { useMission } from '@/pages/mission';
+import { Stars, daysAgo } from '@/pages/client';
 
 const Circle = ({ tone = 'navy', size = 72, children }: { tone?: 'navy' | 'brand' | 'leaf'; size?: number; children: React.ReactNode }) => (
   <span style={{ width: size, height: size }} className={`mx-auto flex items-center justify-center rounded-full text-white ${tone === 'navy' ? 'bg-navy' : tone === 'brand' ? 'bg-brand' : 'bg-leaf'}`}>{children}</span>
@@ -16,6 +17,7 @@ const when = (r: RequestDto) => r.type === 'course' ? r.deadline : r.type === 's
 const fmtD = (d?: string | null) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '');
 const sub = (r: RequestDto) => r.type === 'maison' ? `${when(r)} · adresse visible après le choix de l’offre` : [when(r), r.budget_max ? `budget max ${fcfa(r.budget_max)}` : ''].filter(Boolean).join(' · ');
 
+// Parcours intervenant : validation du profil, réponse aux demandes et progression des missions.
 /* ---------- 13 · Devenir intervenant ---------- */
 export function BecomeIntervenantPage() {
   const nav = useNavigate(); const { setProfile, refresh } = useAuth();
@@ -56,6 +58,7 @@ export function BecomeIntervenantPage() {
 /* ---------- 31 · Compte en attente / 44 · Compte rejeté ---------- */
 export function AccountStatusPage() {
   const { user, profile, refresh, signOut } = useAuth(); const nav = useNavigate();
+  // Le statut peut changer côté responsable pendant que l'intervenant attend : actualiser régulièrement.
   useEffect(() => { const t = setInterval(refresh, 15000); return () => clearInterval(t); }, [refresh]);
   if (!user) return null;
   if (user.status === 'actif') return <Navigate to="/i/demandes" replace />;
@@ -89,11 +92,18 @@ export function AccountStatusPage() {
 /* ---------- 9 · Demandes (intervenant) ---------- */
 export function IntervenantRequestsPage() {
   const [f, setF] = useState('all');
-  const { data, isLoading, error } = useQuery({ queryKey: ['requests', 'open'], queryFn: () => Api.requests({ status: 'publiee' }), refetchInterval: 20000 });
-  const list = (data?.data ?? []).filter((r) => f === 'all' || r.type === f);
+  const q = useInfiniteQuery({
+    queryKey: ['requests', 'open'],
+    queryFn: ({ pageParam }) => Api.requests({ status: 'publiee', page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.meta && last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined),
+    refetchInterval: 20000,
+  });
+  const list = (q.data?.pages.flatMap((p) => p.data) ?? []).filter((r) => f === 'all' || r.type === f);
   return (
-    <Screen nav>
-      <h1 className="mb-3 px-1 text-[20px] font-bold leading-tight text-navy">Demandes</h1>
+    <Screen nav back={false} bell={false}>
+      <BrandHeader />
+      <h1 className="mb-3 mt-4 px-1 text-[20px] font-bold leading-tight text-navy">Demandes</h1>
       <div role="tablist" aria-label="Filtrer les demandes" className="flex gap-1.5 overflow-x-auto pb-1">
         {[{ value: 'all', label: 'Toutes' }, { value: 'course', label: 'Course' }, { value: 'service', label: 'Service' }, { value: 'maison', label: 'Maison' }].map((o) => (
           <button key={o.value} role="tab" aria-selected={f === o.value} onClick={() => setF(o.value)}
@@ -101,7 +111,7 @@ export function IntervenantRequestsPage() {
         ))}
       </div>
       <ul className="mt-3 flex flex-col gap-2 pb-6">
-        {isLoading ? <Loading /> : error ? <ErrorNote>{(error as Error).message}</ErrorNote> : list.length === 0 ? <Empty>Aucune demande pour ce filtre.</Empty> : list.map((r) => (
+        {q.isLoading ? <Loading /> : q.isError ? <ErrorNote>{(q.error as Error).message}</ErrorNote> : list.length === 0 ? <Empty>Aucune demande pour ce filtre.</Empty> : list.map((r) => (
           <li key={r.id}><Link to={`/i/demandes/${r.id}`} className="card focus-ring flex items-center gap-2.5 !rounded-[14px] !px-3 !py-2.5">
             <Tile icon={typeIcon[r.type]} tone={typeTone[r.type]} size={28} />
             <div className="min-w-0 flex-1">
@@ -114,6 +124,7 @@ export function IntervenantRequestsPage() {
           </Link></li>
         ))}
       </ul>
+      {q.hasNextPage && <div className="pb-6"><Button variant="secondary" onClick={() => q.fetchNextPage()} loading={q.isFetchingNextPage}>Charger plus</Button></div>}
     </Screen>
   );
 }
@@ -150,12 +161,23 @@ export function MakeOfferPage() {
 /* ---------- 30 · Mes offres ---------- */
 export function MyOffersPage() {
   const { user } = useAuth(); const [tab, setTab] = useState('wait');
-  const reqs = useQuery({ queryKey: ['requests', 'open'], queryFn: () => Api.requests({ status: 'publiee' }) });
-  const missions = useQuery({ queryKey: ['missions'], queryFn: () => Api.missions() });
-  const rlist = reqs.data?.data ?? [];
+  // Récupérer toutes les demandes pour trouver toutes les offres (publiées et attribuées)
+  const reqs = useInfiniteQuery({
+    queryKey: ['requests', 'all', 'pages'],
+    queryFn: ({ pageParam }) => Api.requests({ page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.meta && last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined),
+  });
+  const missions = useInfiniteQuery({
+    queryKey: ['missions', 'pages'],
+    queryFn: ({ pageParam }) => Api.missions(undefined, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.meta && last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined),
+  });
+  const rlist = reqs.data?.pages.flatMap((p) => p.data) ?? [];
   const oq = useQueries({ queries: rlist.map((r) => ({ queryKey: ['offers', r.id], queryFn: () => Api.offers(r.id) })) });
   const mine: { o: Offer; r: RequestDto }[] = rlist.flatMap((r, i) => (oq[i]?.data?.data ?? []).filter((o) => o.intervenant_id === user?.id).map((o) => ({ o, r })));
-  const won = missions.data?.data ?? [];
+  const won = missions.data?.pages.flatMap((p) => p.data) ?? [];
   const wonReqs = useQueries({ queries: won.map((m) => ({ queryKey: ['request', m.request_id], queryFn: () => Api.request(m.request_id) })) });
   const wonOffers = useQueries({ queries: won.map((m) => ({ queryKey: ['offers', m.request_id], queryFn: () => Api.offers(m.request_id) })) });
   const rows = tab === 'wait'
@@ -164,14 +186,52 @@ export function MyOffersPage() {
       ? won.map((m, i) => { const o = wonOffers[i]?.data?.data.find((x) => x.id === m.offer_id); return { key: m.id, to: `/i/missions/${m.id}`, title: wonReqs[i]?.data?.title ?? `Mission ${m.id}`, sub: `${wonReqs[i]?.data ? typeLabel[wonReqs[i].data!.type] : 'Mission'} · sous ${o?.estimated_delay_hours ?? '—'} h`, price: o?.price ?? 0, tone: 'leaf' as const, badge: 'Retenue' }; })
       : mine.filter((x) => x.o.status === 'cloturee').map(({ o, r }) => ({ key: o.id, to: `/i/demandes/${r.id}`, title: r.title, sub: `${typeLabel[r.type]} · sous ${o.estimated_delay_hours} h`, price: o.price, tone: 'default' as const, badge: 'Non retenue' }));
   const loading = reqs.isLoading || missions.isLoading;
+  const queryError = reqs.error ?? missions.error;
+  const hasMore = !!(reqs.hasNextPage || missions.hasNextPage);
+  const loadMore = () => { if (reqs.hasNextPage) reqs.fetchNextPage(); if (missions.hasNextPage) missions.fetchNextPage(); };
   return (
     <Screen title="Mes offres" nav>
       <div className="-mx-1 overflow-x-auto px-1 pb-1"><Pills value={tab} onChange={setTab} options={[{ value: 'wait', label: 'En attente' }, { value: 'won', label: 'Retenues' }, { value: 'lost', label: 'Non retenues' }]} /></div>
       <ul className="mt-4 flex flex-col gap-3 pb-6">
-        {loading ? <Loading /> : rows.length === 0 ? <Empty>Aucune offre dans cette liste.</Empty> : rows.map((r) => (
+        {loading ? <Loading /> : queryError ? <ErrorNote>{(queryError as Error).message}</ErrorNote> : rows.length === 0 ? <Empty>Aucune offre dans cette liste.</Empty> : rows.map((r) => (
           <li key={r.key}><Link to={r.to} className="card focus-ring block"><div className="flex items-start justify-between"><p className="text-[17px] font-bold text-navy">{r.title}</p><Badge tone={r.tone}>{r.badge}</Badge></div><div className="mt-1.5 flex justify-between text-[14px] text-muted"><span>{r.sub}</span><span className="font-bold text-navy">{fcfa(r.price)}</span></div></Link></li>
         ))}
       </ul>
+      {hasMore && <div className="pb-6"><Button variant="secondary" onClick={loadMore} loading={reqs.isFetchingNextPage || missions.isFetchingNextPage}>Charger plus</Button></div>}
+    </Screen>
+  );
+}
+
+/* ---------- Mes avis (intervenant) ---------- */
+export function IntervenantReviewsPage() {
+  const { user } = useAuth();
+  const q = useInfiniteQuery({
+    queryKey: ['reviews', 'me', user?.id],
+    queryFn: ({ pageParam }) => Api.intervenantReviews(user!.id, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.meta && last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined),
+    enabled: !!user,
+  });
+  if (!user) return null;
+  const list = q.data?.pages.flatMap((p) => p.data) ?? [];
+  const summary = q.data?.pages[0]?.summary;
+  const average = summary?.average;
+  return (
+    <Screen title="Mes avis" nav>
+      <div className="card">
+        <div className="row"><span className="text-[15px] text-muted">Note moyenne</span><span className="flex items-center gap-2 text-[15px] font-bold text-navy">{average != null ? average.toFixed(1).replace('.', ',') : '—'}{average != null && <Stars n={Math.round(average)} />}</span></div>
+        <div className="row"><span className="text-[15px] text-muted">Avis reçus</span><span className="text-[15px] font-bold text-navy">{summary?.count ?? list.length}</span></div>
+        <div className="row"><span className="text-[15px] text-muted">Missions terminées</span><span className="text-[15px] font-bold text-navy">{summary?.completed_missions ?? '—'}</span></div>
+      </div>
+      <h2 className="mb-2 mt-5 px-2 text-[16px] font-bold text-navy">Avis des clients</h2>
+      <div className="card flex flex-col gap-3">
+        {q.isLoading ? <Loading /> : q.isError ? <ErrorNote>{(q.error as Error).message}</ErrorNote> : list.length === 0 ? <p className="text-[14px] text-muted">Aucun avis pour l’instant.</p> : list.map((r) => (
+          <div key={r.id} className="border-b border-line pb-3 last:border-0 last:pb-0">
+            <Stars n={r.rating} /><p className="mt-1 text-[15px] text-ink">{r.comment}</p><p className="mt-1 text-[12px] text-muted"><b>{r.author_pseudonym}</b> · {daysAgo(r.created_at)}</p>
+          </div>
+        ))}
+      </div>
+      {q.hasNextPage && <div className="mt-3"><Button variant="secondary" onClick={() => q.fetchNextPage()} loading={q.isFetchingNextPage}>Charger plus</Button></div>}
     </Screen>
   );
 }
@@ -183,7 +243,7 @@ export function IntervenantMissionPage() {
   if (isLoading || !mission) return <Screen title="Mission"><Loading /></Screen>;
   const p = mission.payment; const name = mission.counterpart.pseudonym;
   const title = `${request?.title ?? 'Mission'}${request?.location ? `, ${request.location.split(',').pop()?.trim()}` : ''}`;
-  if (!p || p.status === 'initie' || p.status === 'attente_fonds' || p.status === 'echec') return <Wait title="En attente du paiement" text={`${name} doit placer ${p ? fcfa(p.amount) : 'le montant'} en séquestre avant que vous commenciez.`} mission={id} />;
+  if (!p || p.status === 'initie' || p.status === 'attente_fonds' || p.status === 'echec') return <Wait title="En attente du paiement" text={p?.status === 'attente_fonds' ? 'Le paiement de ' + name + ' est en cours de confirmation : les fonds seront placés en séquestre automatiquement. Vous pourrez commencer dès leur confirmation.' : `${name} doit placer ${p ? fcfa(p.amount) : 'le montant'} en séquestre avant que vous commenciez.`} mission={id} />;
   if (p.status === 'versement_envoye' || p.status === 'attente_confirmation') return <PayoutReceived id={id} />;
   if (p.status === 'cloture') return <ClosedPage id={id} />;
   if (p.status === 'litige') return <Wait title="Litige en cours" text="Un responsable examine les preuves de la mission et décidera du versement ou du remboursement." mission={id} />;
@@ -196,17 +256,17 @@ function Wait({ title, text, mission }: { title: string; text: string; mission: 
 }
 
 /* ---------- 43 · Déclarer une étape ---------- */
-type Step = 'preuve_deposee' | 'en_route' | 'livree';
+type Step = 'en_cours' | 'preuve_deposee' | 'en_route' | 'livree';
 function DeclareStep({ id, title }: { id: number; title: string }) {
   const nav = useNavigate(); const qc = useQueryClient();
-  const [step, setStep] = useState<Step>('preuve_deposee'); const [file, setFile] = useState<File>(); const [note, setNote] = useState(''); const [err, setErr] = useState('');
+  const [step, setStep] = useState<Step>('en_cours'); const [file, setFile] = useState<File>(); const [note, setNote] = useState(''); const [err, setErr] = useState('');
   const m = useMutation({
-    mutationFn: async () => { const fid = file ? (await Api.uploadFile(file, 'preuve_etape')).id : undefined; return Api.addStep(id, { step: step as 'preuve_deposee' | 'en_route', note: note.trim() || undefined, file_id: fid }); },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['mission', id] }); setNote(''); setFile(undefined); setErr(''); setStep('en_route'); },
+    mutationFn: async () => { const fid = file ? (await Api.uploadFile(file, 'preuve_etape')).id : undefined; return Api.addStep(id, { step: step as 'en_cours' | 'preuve_deposee' | 'en_route', note: note.trim() || undefined, file_id: fid }); },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['mission', id] }); setNote(''); setFile(undefined); setErr(''); setStep(step === 'en_cours' ? 'preuve_deposee' : step === 'preuve_deposee' ? 'en_route' : 'livree'); },
     onError: (e) => setErr(e instanceof ApiError ? e.friendly : 'Déclaration impossible.'),
   });
   const submit = () => { if (step === 'livree') return nav(`/i/missions/${id}/code`); if (step === 'preuve_deposee' && !file) return setErr('Ajoutez une photo comme preuve.'); setErr(''); m.mutate(); };
-  const labels: Record<Step, string> = { preuve_deposee: 'Preuve déposée', en_route: 'En route', livree: 'Livrée' };
+  const labels: Record<Step, string> = { en_cours: 'En cours', preuve_deposee: 'Preuve déposée', en_route: 'En route', livree: 'Livrée' };
   return (
     <Screen title="Déclarer une étape" footer={<Button onClick={submit} loading={m.isPending}>{step === 'livree' ? 'Valider la livraison' : 'Déclarer l’étape'}</Button>}>
       <div className="card"><p className="text-[17px] font-bold text-navy">{title}</p><p className="text-[13px] text-muted">Mission en cours</p></div>
@@ -214,7 +274,7 @@ function DeclareStep({ id, title }: { id: number; title: string }) {
       <div role="radiogroup" aria-labelledby="etape" className="flex gap-2">
         {(Object.keys(labels) as Step[]).map((s) => <button key={s} role="radio" aria-checked={step === s} onClick={() => setStep(s)} className={`focus-ring min-h-12 flex-1 rounded-full px-2 text-[14px] font-semibold ${step === s ? 'bg-navy text-white' : 'bg-pill text-navy'}`}>{labels[s]}</button>)}
       </div>
-      {step !== 'livree' && <>
+      {step !== 'livree' && step !== 'en_cours' && <>
         <label className="btn-secondary mt-5 cursor-pointer"><Camera size={20} aria-hidden />{file ? file.name : 'Ajouter une photo'}<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(e) => setFile(e.target.files?.[0])} /></label>
         <Area label="Note pour le client (facultatif)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
       </>}
@@ -232,7 +292,21 @@ export function DeliverCodePage() {
   const m = useMutation({
     mutationFn: () => Api.deliver(id, code),
     onSuccess: async () => { await qc.invalidateQueries(); nav(`/i/missions/${id}`, { replace: true }); },
-    onError: (e) => { const n = tries + 1; setTries(n); setCode(''); setLocked(n >= 3 || (e instanceof ApiError && e.status === 429)); setErr(e instanceof ApiError && e.status === 0 ? e.message : `Code incorrect. Il vous reste ${Math.max(0, 3 - n)} essai${3 - n > 1 ? 's' : ''}. Demandez-le de nouveau au client.`); },
+    onError: (e) => {
+      // Ne traiter en "code incorrect" que les erreurs de validation 422 avec delivery_code
+      const isWrongCode = e instanceof ApiError && e.status === 422 && e.errors?.delivery_code;
+      
+      if (isWrongCode) {
+        const n = tries + 1;
+        setTries(n);
+        setCode('');
+        setLocked(n >= 3);
+        setErr(`Code incorrect. Il vous reste ${Math.max(0, 3 - n)} essai${3 - n > 1 ? 's' : ''}. Demandez-le de nouveau au client.`);
+      } else {
+        // Autres erreurs (409, 500, etc.)
+        setErr(e instanceof ApiError ? e.friendly : 'Erreur lors de la validation. Réessayez.');
+      }
+    },
   });
   const title = `${request?.title ?? 'Mission'}${request?.location ? `, ${request.location.split(',').pop()?.trim()}` : ''}`;
   return (

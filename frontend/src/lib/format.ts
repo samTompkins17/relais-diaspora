@@ -1,5 +1,6 @@
 import type { MissionStatus, PaymentStatus, RequestStatus, RequestType, SpecialtyType, UserRole } from '@/api/types';
 
+// Formatages et libellés communs pour éviter des affichages différents d'un écran à l'autre.
 const nf = new Intl.NumberFormat('fr-FR');
 /** 12500 -> « 12 500 » (espace insécable, entiers FCFA) */
 export const num = (n: number) => nf.format(Math.round(n)).replace(/[\u202f\u00a0]/g, '\u00a0');

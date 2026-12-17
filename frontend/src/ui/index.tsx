@@ -8,6 +8,7 @@ import type { UserRole } from '@/api/types';
 
 export { ChevronLeft, Bell };
 
+// Composants d'interface communs : garder ici les comportements et styles partagés entre les écrans.
 /* ---------- Marque ---------- */
 export function LogoMark({ className = 'size-24', fg = '#fff', accent = '#2f855a' }: { className?: string; fg?: string; accent?: string }) {
   return (
@@ -22,6 +23,19 @@ export function Wordmark() {
   return (
     <div className="flex items-center gap-2 text-[22px] font-extrabold text-navy">
       <span className="rounded-md bg-leaf px-2 py-0.5 text-white">Relais</span>Diaspora
+    </div>
+  );
+}
+
+// En-tête des écrans d'accueil : logo + nom + cloche, identique sur tous les espaces.
+export function BrandHeader() {
+  return (
+    <div className="flex items-center justify-between px-1 pt-1">
+      <div className="flex items-center gap-2">
+        <LogoMark className="size-9 rounded-lg bg-navy p-1.5" />
+        <span className="text-[18px] font-extrabold tracking-tight text-navy">Relais Diaspora</span>
+      </div>
+      <Link to="/notifications" aria-label="Notifications" className="focus-ring flex size-11 items-center justify-center rounded-full text-navy"><Bell size={26} strokeWidth={1.8} /></Link>
     </div>
   );
 }
@@ -52,7 +66,7 @@ export function BottomNav() {
   return (
     <nav aria-label="Navigation principale" className="sticky bottom-0 z-20 flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
       {NAVS[user.role].map(({ to, label, icon: I }) => (
-        <NavLink key={to} to={to} className={({ isActive }) => `focus-ring relative flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] ${isActive ? 'font-bold text-navy after:absolute after:bottom-0 after:h-1 after:w-28 after:rounded-t-full after:bg-navy' : 'text-muted'}`}>
+        <NavLink key={to} to={to} className={({ isActive }) => `focus-ring relative flex flex-1 flex-col items-center gap-1 whitespace-nowrap pb-2 pt-2.5 text-[11px] ${isActive ? 'font-bold text-navy after:absolute after:bottom-0 after:h-1 after:w-28 after:rounded-t-full after:bg-navy' : 'text-muted'}`}>
           <I size={22} strokeWidth={1.8} aria-hidden />{label}
         </NavLink>
       ))}
