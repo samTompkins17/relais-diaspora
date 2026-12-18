@@ -52,6 +52,9 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
     && chown -R www-data:www-data storage bootstrap/cache \
     && composer dump-autoload --no-dev --optimize --no-scripts
 
+# Apply available Alpine security fixes before packaging the runtime image.
+RUN apk update && apk upgrade --no-cache
+
 USER www-data
 
 EXPOSE 9000
