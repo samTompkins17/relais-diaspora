@@ -1,121 +1,172 @@
 # Relais Diaspora
 
-Relais Diaspora est un projet de plateforme web destinée à mettre en relation des clients de la diaspora avec des intervenants locaux. La cible fonctionnelle prévoit des demandes de services, des offres, le suivi des missions, une messagerie protégeant les coordonnées personnelles et un paiement simulé.
+Relais Diaspora est une application web progressive qui met en relation des clients de la diaspora avec des intervenants locaux. Un client publie une demande, reçoit des offres et suit la mission à distance. Un intervenant soumet son dossier, propose ses services et partage les étapes de réalisation. La plateforme fournit aussi une messagerie modérée, des paiements simulés, la gestion des litiges et des espaces de modération/administration.
+
+Le dépôt réunit une PWA React/TypeScript, une API Laravel versionnée, des documentations OpenAPI et métier, ainsi qu’une pile locale Docker Compose avec PostgreSQL, Redis, Reverb, LiveKit, Nginx/WAF et simulateur PSP.
 
 > [!IMPORTANT]
-> Le dépôt ne contient pas encore l'ensemble des fonctionnalités décrites par le cahier des charges. L'API Laravel implémente maintenant l'authentification OpenAPI; les autres opérations métier restent à développer. Le frontend raccorde aussi les demandes et offres, mais les écrans de missions, paiements, messagerie, modération et administration restent des démonstrations. Consultez les README du [frontend](frontend/README.md) et du [backend](backend/README.md).
+> Les paiements sont simulés et ne déplacent pas de fonds réels. Les valeurs de `.env.docker.example` sont réservées au développement local, ne sont ni des secrets de production ni des identifiants sûrs. Le contrat OpenAPI décrit l’interface attendue; pour connaître les routes réellement chargées, exécutez `php artisan route:list --path=api` depuis `backend/`. Les fonctionnalités temps réel, audio et offline doivent être vérifiées dans l’environnement cible.
 
 ## Sommaire
 
 - [Structure du dépôt](#structure-du-dépôt)
+- [Architecture](#architecture)
 - [Technologies](#technologies)
 - [Démarrage complet avec Docker](#démarrage-complet-avec-docker)
 - [Développement séparé](#développement-séparé)
-- [Relier l'API, le backend et le frontend](#relier-lapi-le-backend-et-le-frontend)
-- [Contrat API et conception](#contrat-api-et-conception)
-- [Vérifications et intégration continue](#vérifications-et-intégration-continue)
-- [État actuel et principes de contribution](#état-actuel-et-principes-de-contribution)
+- [Configuration frontend et backend](#configuration-frontend-et-backend)
+- [Routes et contrat API](#routes-et-contrat-api)
+- [Tests et intégration continue](#tests-et-intégration-continue)
+- [Sécurité et données locales](#sécurité-et-données-locales)
+- [Documentation du projet](#documentation-du-projet)
+- [Contribuer](#contribuer)
 
 ## Structure du dépôt
 
 ```text
 .
-├── backend/                 # API Laravel, configuration, migrations et tests PHP
-├── frontend/                # Application React/Vite et tests Vitest
-├── docker/                  # Dockerfiles, configuration Nginx et simulateur
-├── docs/                    # Contrat OpenAPI, décisions et conception métier
-├── .github/workflows/       # Pipeline CI GitHub Actions
-├── docker-compose.yml       # Environnement multi-services local
-└── .env.docker.example      # Valeurs d'exemple pour Docker local
+├── backend/                   # API Laravel, règles métier, migrations et tests
+├── frontend/                  # PWA React/Vite, API client, mock et tests
+├── docker/                    # Dockerfiles, Nginx, WAF et simulateur
+├── docs/
+│   ├── adr/                   # Décisions d’architecture
+│   ├── cas_d_utilisation/     # Parcours métier
+│   └── openapi.yaml           # Contrat API cible
+├── scripts/                   # Scripts du projet
+├── .github/workflows/         # CI GitHub Actions
+├── docker-compose.yml         # Environnement multi-services local
+├── .env.docker.example        # Variables d’exemple pour Docker local
+└── package.json               # Commandes racine qui délèguent au frontend
 ```
 
-| Si vous voulez... | Commencez ici |
+Les dépendances installées (`frontend/node_modules/`, `backend/vendor/`) et les builds frontend sont exclus du contrôle de version.
+
+## Architecture
+
+### Frontend
+
+La PWA est une application React 19 en TypeScript, construite avec Vite. Les pages sont dans `frontend/src/pages/`, les composants partagés dans `frontend/src/ui/`, et l’accès aux données dans `frontend/src/api/`. Le client centralisé appelle Laravel avec `VITE_API_URL` (par défaut `/api/v1`) ou le mock mémoire si `VITE_USE_MOCK=true`. Vite est configuré avec les proxys de développement dans `frontend/vite.config.ts`.
+
+Le frontend inclut le mode PWA, le cache de certaines lectures API, une gestion de jeton par onglet et des intégrations Echo/Reverb et LiveKit. Le cache local ne remplace pas la source serveur; la disponibilité des canaux, du microphone et des fonctions offline dépend de l’environnement.
+
+### Backend
+
+L’API Laravel 13 / PHP 8.4 applique le préfixe `/api/v1`. Les routes sont dans `backend/routes/api.php`; les services applicatifs, contrôleurs, modèles, policies et requêtes validées sont dans `backend/app/`. PostgreSQL conserve les données et ses migrations sont dans `backend/database/migrations/`. Redis prend en charge les OTP, verrous temporaires, limites de débit et files selon la configuration.
+
+### Services Docker
+
+La pile locale configure les services suivants :
+
+| Service | Rôle |
 |---|---|
-| Comprendre ou modifier l'interface | [frontend/README.md](frontend/README.md) |
-| Comprendre ou modifier l'API Laravel | [backend/README.md](backend/README.md) |
-| Vérifier les routes et schémas API prévus | [docs/openapi.yaml](docs/openapi.yaml) |
-| Comprendre les choix d'architecture | [docs/adr/](docs/adr/) |
-| Explorer les modèles de données et parcours métier | [docs/](docs/) |
-| Comprendre l'environnement conteneurisé | [docker-compose.yml](docker-compose.yml) et [docker/](docker/) |
+| `waf` | Entrée HTTP via OWASP ModSecurity CRS |
+| `nginx` | Sert la PWA et relaie API, Reverb, Swagger et Prism |
+| `backend` | Laravel PHP-FPM |
+| `postgres` | Base relationnelle |
+| `redis` | Stockage temporaire, files et verrous |
+| `reverb` | Serveur WebSocket Laravel |
+| `worker` | Traitement des files Laravel |
+| `livekit` | Serveur audio en mode local |
+| `simulator` | Simulation de notifications PSP |
+| `pgadmin` | Interface de gestion PostgreSQL locale |
+| `swagger`, `prism` | Documentation et mock OpenAPI optionnels |
+
+Le fichier Compose publie des ports locaux, notamment HTTP/HTTPS, LiveKit, PostgreSQL et pgAdmin. Cette configuration est conçue pour le développement : vérifiez les publications réseau et remplacez toutes les valeurs avant toute exposition hors machine locale.
 
 ## Technologies
 
-| Partie | Technologies configurées |
+| Domaine | Technologies configurées |
 |---|---|
-| Interface | React 19, TypeScript, Vite 8 |
+| Frontend | React 19, TypeScript, Vite, Tailwind, TanStack Query, PWA/Workbox |
 | API | PHP 8.4, Laravel 13, Sanctum |
-| Données | PostgreSQL 18 et Redis 7 dans Docker Compose |
-| Temps réel | Laravel Reverb est configuré dans l'environnement Docker |
-| Appels audio | LiveKit est prévu dans Docker Compose |
-| Protection en périphérie | Nginx et OWASP ModSecurity CRS |
-| Tests | Vitest côté frontend; Pest/PHPUnit côté backend |
-| CI | GitHub Actions : qualité, tests, détection de secrets et construction/analyse des images |
+| Données | PostgreSQL, Redis |
+| Événements | Laravel Reverb, Laravel Echo, Pusher JS |
+| Appels | LiveKit et `livekit-client` |
+| Entrée HTTP | Nginx, OWASP ModSecurity CRS |
+| Tests | Vitest et Pest/PHPUnit |
+| CI | GitHub Actions, contrôles qualité, Gitleaks, construction et analyse d’images |
 
-Les services Reverb, LiveKit, le WAF et le simulateur de paiement apparaissent dans la configuration, mais leur présence dans Docker Compose ne signifie pas que les parcours applicatifs correspondants sont terminés.
+Les versions de dépendances se trouvent dans `frontend/package.json`, `frontend/package-lock.json` et `backend/composer.json` / `backend/composer.lock`.
 
 ## Démarrage complet avec Docker
 
 ### Prérequis
 
-- Docker Desktop récent avec Docker Compose v2.
-- Les ports locaux `80`, `443` et `7880` disponibles (LiveKit publie aussi des ports média).
+- Docker Desktop ou Docker Engine avec Docker Compose v2.
+- Ports disponibles pour les services que Compose publie : HTTP/HTTPS, LiveKit, PostgreSQL et outils locaux.
+- Accès au téléchargement des images et paquets lors de la première construction.
 
-Depuis la racine du dépôt :
+### Lancer la pile
 
-```powershell
-if (-not (Test-Path .env)) {
-  Copy-Item .env.docker.example .env
-}
-docker compose up --build
+Depuis la racine du dépôt, sous PowerShell :
+
+```bash
+  cp .env.docker.example .env
+docker compose up --pull always --build
 ```
 
-La copie du fichier `.env` est facultative pour un démarrage local simple, car Compose fournit des valeurs de développement par défaut. La condition ci-dessus évite d'écraser un `.env` déjà personnalisé. Le fichier d'exemple permet de régler les paramètres locaux. **Ces valeurs ne sont pas adaptées à la production.**
+La copie conditionnelle préserve un `.env` déjà présent. Le démarrage construit les images locales et lance les services déclarés dans Compose. Pour une exécution en arrière-plan, ajoutez `-d`; les journaux restent accessibles avec `docker compose logs -f`.
 
-| Adresse | Utilisation |
+### Points d’accès locaux
+
+| URL/port | Usage |
 |---|---|
-| `http://localhost` | Frontend servi par Nginx derrière le WAF |
-| `http://localhost/api/v1` | Préfixe API prévu par le contrat; toutes les routes métier ne sont pas encore implémentées |
-| `ws://localhost:7880` | Serveur LiveKit en mode développement |
+| `http://localhost` | PWA via WAF puis Nginx |
+| `http://localhost/api/v1` | API Laravel par Nginx |
+| `http://localhost/app` | Point de passage WebSocket Reverb; connexion configurée par Echo |
+| `ws://localhost:7880` | LiveKit local; les ports média sont également configurés dans Compose |
+| `http://localhost/docs/` | Swagger UI quand le profil de documentation est activé |
+| `http://localhost/mock/` | Proxy Prism quand le profil de documentation est activé |
+| `localhost:5432` | PostgreSQL publié pour l’accès local |
+| `http://localhost:5050` | pgAdmin local |
 
-La pile inclut notamment le frontend/Nginx, le backend Laravel, PostgreSQL, Redis, Reverb, un worker de file, LiveKit, le WAF et le simulateur de paiement. Pour arrêter les services sans supprimer les données persistées :
+Swagger UI, Prism, pgAdmin et leurs ports sont des outils de développement, pas des consoles publiques à exposer sans sécurisation.
+
+### Démarrer avec documentation et mock OpenAPI
+
+La configuration Compose actuelle déclare Swagger et Prism sans profil optionnel distinct. Pour les inclure, démarrez le Compose normal (les services sont inclus) :
+
+```powershell
+docker compose up --pull always --build
+```
+
+Les chemins `/docs/` et `/mock/` sont proxifiés par Nginx; Prism sert les chemins définis dans `docs/openapi.yaml`. L’API Laravel, elle, utilise `/api/v1`.
+
+### Arrêter et gérer les données
 
 ```powershell
 docker compose down
 ```
 
-`docker compose down -v` supprime également les volumes de données PostgreSQL, Redis et stockage local. Ne l'utilisez que si vous voulez réellement effacer ces données.
-
-### Documentation OpenAPI et API mock (optionnel)
-
-Swagger UI et Prism sont désactivés lors du démarrage normal. Pour les démarrer avec la pile Docker :
+Cette commande arrête et supprime les conteneurs/réseaux Compose, en conservant les volumes nommés. La commande ci-dessous supprime aussi les volumes persistants PostgreSQL, Redis et fichiers privés; elle efface les données locales correspondantes :
 
 ```powershell
-docker compose --profile docs up --build
+docker compose down -v
 ```
 
-- `http://localhost/docs/` affiche le contrat OpenAPI dans Swagger UI. Sélectionnez le serveur **Mock Prism (via Nginx)** pour envoyer les requêtes vers le mock.
-- `http://localhost/mock` est le préfixe du serveur mock. Prism utilise directement les chemins déclarés dans `docs/openapi.yaml` (par exemple `/auth/login`) et n'ajoute pas le préfixe `/api/v1` défini pour l'API Laravel.
+Pour inspecter les services et leurs journaux :
 
-Ces services passent par Nginx et le WAF; Prism ne publie pas directement son port sur l'hôte.
+```powershell
+docker compose ps
+docker compose logs -f backend nginx
+```
 
 ## Développement séparé
 
 ### Frontend
 
-Le frontend mobile-first utilise l'API cible pour l'inscription, la connexion OTP, les demandes, les offres et l'acceptation d'offre. Les missions, paiements, messagerie, modération et administration restent des écrans de démonstration et ne réalisent aucun paiement réel. Les routes correspondantes ne sont pas encore présentes dans Laravel.
-
-Depuis la racine, installez les dépendances du frontend une fois, puis démarrez Vite :
+Node.js 24 ou supérieur est indiqué par `frontend/package.json`. Depuis la racine :
 
 ```powershell
 npm --prefix frontend ci
-npm run dev
+npm --prefix frontend run dev
 ```
 
-`npm run dev`, `npm run build` et `npm run check` à la racine délèguent leurs tâches au frontend. Vite affiche l'adresse locale, normalement `http://localhost:5173`. Vous pouvez aussi exécuter `Set-Location frontend`, puis `npm ci` et `npm run dev`. Les instructions de développement, les tests et la future intégration API sont détaillés dans [frontend/README.md](frontend/README.md).
+Pour utiliser le serveur simulé en mémoire, définissez `VITE_USE_MOCK=true` avant de lancer Vite. Sinon, le frontend appelle l’API configurée. Les commandes racine définies dans `package.json` délèguent également les commandes `dev`, `build` et `check` au frontend.
 
 ### Backend
 
-Le backend local requiert PHP 8.4, Composer 2 et une base PostgreSQL configurée. Depuis un autre terminal :
+Prérequis : PHP 8.4, Composer 2, PostgreSQL et Redis si les drivers correspondants restent actifs dans `.env`. Depuis la racine :
 
 ```powershell
 Set-Location backend
@@ -124,80 +175,120 @@ Copy-Item .env.example .env
 php artisan key:generate
 ```
 
-Configurez ensuite la connexion PostgreSQL dans `backend/.env`, puis :
+Configurez la connexion PostgreSQL/Redis et les autres variables dans `backend/.env`, puis :
 
 ```powershell
 php artisan migrate
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-L'API Laravel est alors normalement disponible sous `http://127.0.0.1:8000/api`. Les routes d'authentification sont disponibles sous `/api/v1/auth`; `GET /api/user` reste également protégé par Sanctum. Les routes de demandes, offres et autres domaines ne sont pas encore toutes implémentées.
-
-En développement séparé, Vite relaie les chemins `/api/*` vers `http://127.0.0.1:8000`; démarrez Laravel à cette adresse avec `php artisan serve`. Ce proxy évite une réponse `404` du serveur frontend, mais ne remplace pas l'implémentation des routes OpenAPI dans Laravel.
-
-## Relier l'API, le backend et le frontend
-
-Le frontend envoie ses requêtes avec le client Axios de `frontend/src/api/client.ts`. Son URL de base est `VITE_API_BASE_URL` si cette variable est définie, sinon `/api/v1`. Le serveur Vite relaie ce préfixe vers Laravel en développement; les fonctions d'accès aux demandes et aux offres se trouvent dans `frontend/src/api/requests.ts`. Seules les routes d'authentification sont actuellement implémentées côté Laravel.
-
-### Avec Docker
-
-Utilisez l'adresse publique du site comme origine unique : le navigateur appelle `http://localhost/api/v1/...`, puis Nginx transmet les requêtes `/api` au service Laravel. Le frontend ne doit pas appeler le nom interne Docker `backend` : ce nom n'est résolu que dans le réseau des conteneurs. Aucun réglage d'URL distinct n'est nécessaire pour le démarrage Docker standard.
-
-### En développement séparé
-
-Vite et Laravel utilisent des origines différentes. Dans le terminal PowerShell du frontend, indiquez l'URL de l'API avant de démarrer Vite :
+Laravel est alors disponible sur `http://127.0.0.1:8000`; ses routes API sont sous `/api/v1`. La connexion frontend séparée passe par le proxy Vite de `frontend/vite.config.ts`. La cible `/api` utilise `VITE_API_PROXY` (valeur par défaut `http://localhost`); le proxy WebSocket `/app` utilise `VITE_REVERB_PROXY` (valeur par défaut `ws://localhost`). Pour un backend local sur le port 8000, définissez par exemple :
 
 ```powershell
-Set-Location frontend
-$env:VITE_API_BASE_URL = "http://127.0.0.1:8000/api/v1"
-npm run dev
+$env:VITE_API_PROXY = "http://127.0.0.1:8000"
+$env:VITE_REVERB_PROXY = "ws://127.0.0.1:8080"
+npm --prefix frontend run dev
 ```
 
-Cette variable est intégrée au code livré au navigateur : elle ne doit contenir aucun secret. Les appels directs depuis `http://localhost:5173` nécessitent aussi d'autoriser cette origine dans la configuration CORS du backend. Le dépôt ne fournit pas actuellement de configuration CORS dédiée. Autre possibilité : ajouter un proxy de développement Vite vers Laravel et conserver l'URL relative `/api/v1`.
+Adaptez le port Reverb à la configuration utilisée et assurez-vous que l’application autorise la connexion WebSocket depuis l’origine de développement.
 
-### Implémenter et connecter une route
+## Configuration frontend et backend
 
-1. Vérifiez le chemin, la méthode HTTP, les paramètres, le format JSON et l'authentification dans [docs/openapi.yaml](docs/openapi.yaml).
-2. Implémentez la route et son traitement dans Laravel, en respectant le préfixe `/api/v1`, puis ajoutez les validations, autorisations et tests backend nécessaires.
-3. Vérifiez la route réellement exposée avec `Set-Location backend; php artisan route:list --path=api`. `backend/routes/api.php` contient les routes d'authentification `/api/v1/auth/*` et `GET /api/user`; les autres routes métier `/api/v1` restent à ajouter.
-4. Appelez la route depuis le frontend avec `apiClient` ou une fonction dédiée dans `frontend/src/api/`. Traitez explicitement les états de chargement, d'erreur, de validation et de liste vide.
-5. Si la route exige un jeton Bearer, transmettez-le avec `setApiAccessToken(token)` depuis le client API. Le parcours d'authentification reçoit son jeton via les réponses d'inscription ou de validation OTP.
-6. Vérifiez le parcours dans le navigateur, puis lancez `npm run check` dans `frontend/` et `composer check` dans `backend/`.
+### Variables frontend
 
-Le chemin déclaré dans OpenAPI décrit la cible, pas une route disponible par défaut. Tant qu'une opération n'est pas ajoutée à Laravel, un appel frontend correspondant peut échouer (par exemple avec une réponse 404) : ne le masquez pas avec des données de démonstration présentées comme provenant du serveur.
+Le fichier `frontend/.env.example` documente notamment `VITE_API_URL`, `VITE_USE_MOCK`, `VITE_LIVEKIT_URL` et les paramètres Reverb. Toutes les variables `VITE_*` intégrées au bundle sont visibles dans le navigateur; n’y placez ni secret PSP, ni clé privée, ni mot de passe.
 
-## Contrat API et conception
+### Variables Docker locales
 
-- [OpenAPI](docs/openapi.yaml) décrit l'API cible sous `/api/v1`.
-- Les avis prévus sont créés via `POST /missions/{id}/reviews` et consultés par intervenant via `GET /intervenants/{id}/reviews` (liste paginée et résumé des notes). Ces opérations restent dans le contrat cible tant qu'elles ne sont pas implémentées dans Laravel.
-- Les [ADR](docs/adr/) consignent les décisions d'architecture, de stockage et d'authentification.
-- Les dossiers `docs/mcd/`, `docs/mld/`, `docs/etat/`, `docs/sequences/` et `docs/cas_d_utilisation/` contiennent les modèles et parcours de conception.
+Le fichier `.env.docker.example` contient des exemples pour :
 
-Avant d'implémenter une fonctionnalité, vérifiez **à la fois** le contrat et le code Laravel : le contrat décrit les besoins visés, alors que les routes, modèles et migrations présents dans `backend/` définissent ce qui existe réellement. Maintenez ces deux sources cohérentes au fur et à mesure de l'implémentation.
+- `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_KEY` et le domaine local.
+- `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`.
+- `OTP_DEMO_CODE` et `PAYMENT_DEMO_OTP_CODE` pour les démonstrations locales.
+- `REVERB_APP_*`, `LIVEKIT_API_*` et `PAYMENT_WEBHOOK_SECRET`.
+- `MODSEC_RULE_ENGINE`, `WAF_PARANOIA` et les domaines Sanctum.
 
-## Vérifications et intégration continue
+Compose permet aussi de fournir des valeurs par variables du shell ou par fichier `.env` à la racine. Pour lancer une configuration explicite :
+
+```powershell
+docker compose --env-file .env.docker.example config
+```
+
+Le fichier d’exemple contient des identifiants locaux en clair : ne les réutilisez pas sur un serveur partagé. N’incorporez jamais de secrets dans les Dockerfiles, arguments de build ou images.
+
+## Routes et contrat API
+
+Le contrat cible est `docs/openapi.yaml`; les routes applicatives sont déclarées dans `backend/routes/api.php`. Pour afficher la liste effective :
+
+```powershell
+Set-Location backend
+php artisan route:list --path=api
+```
+
+Les groupes couvrent notamment l’authentification OTP, les justificatifs/fichiers, demandes et offres, missions, messagerie, appels, paiements et reçus, litiges, avis, modération, administration et webhooks PSP. Les rôles et permissions sont validés côté backend.
+
+Swagger UI présente le contrat, et Prism peut simuler des réponses décrites par OpenAPI. Une réponse Prism ne prouve pas que la route Laravel correspondante est implémentée ou disponible. Après chaque évolution d’API, mettez à jour le contrat, les types frontend et les tests concernés.
+
+## Tests et intégration continue
+
+### Frontend
 
 Depuis `frontend/` :
 
 ```powershell
-npm run check
+npm ci
+npm run lint
+npm test
+npm run build
 ```
 
-Cette commande lance lint, vérification TypeScript, tests Vitest et build.
+`npm run check` enchaîne `npm test` et `npm run build`; le lint doit être lancé séparément. La CI possède aussi des étapes TypeScript dédiées, selon les scripts CI définis dans le workflow.
 
-Depuis `backend/` :
+### Backend
+
+Depuis `backend/`, avec une base PostgreSQL de test distincte :
 
 ```powershell
+composer lint
+composer analyse
+composer test
 composer check
 ```
 
-Cette commande lance Pint en vérification, PHPStan/Larastan et les tests Laravel. Les tests backend sont configurés pour PostgreSQL; utilisez une base de test distincte et configurez-la avant de lancer les tests localement.
+`composer check` enchaîne lint, analyse statique et tests. Ne lancez pas les tests contre une base de développement contenant des données utiles.
 
-La CI (`.github/workflows/ci.yml`) vérifie aussi la configuration Compose, construit les images et analyse les conteneurs. Faites tourner les vérifications propres à la partie modifiée avant de soumettre vos changements.
+### Pipeline CI
 
-## État actuel et principes de contribution
+Le workflow `.github/workflows/ci.yml` configure PostgreSQL et Redis pour le backend, installe PHP 8.4 et Node.js 24, puis lance lint, analyse statique et tests backend, contrôles frontend, analyse Gitleaks, validation Compose, constructions d’images et scans Trivy. **À vérifier avant de se fier au pipeline :** le workflow appelle `npm run typecheck` et `npm run test:run`, mais les scripts actuels de `frontend/package.json` exposent `build` et `test` sans ces alias. Alignez les scripts du manifeste et ceux du workflow; la réussite doit être confirmée sur l’exécution GitHub Actions du commit concerné.
 
-- Ne présentez pas une fonctionnalité décrite dans le cahier des charges ou OpenAPI comme implémentée tant qu'elle n'existe pas dans le code.
-- Ne stockez aucun secret réel dans le dépôt. Les valeurs d'exemple Docker sont réservées au développement local.
-- Pour une nouvelle route, migration ou fonctionnalité, ajoutez des tests adaptés et mettez à jour le contrat ou les guides concernés.
-- Préservez la séparation frontend/backend et la structure existante; les README propres à chaque partie indiquent les points d'entrée et conventions observables.
+## Sécurité et données locales
+
+- Les valeurs de `.env.docker.example` sont uniquement destinées à une machine de développement.
+- Les mots de passe, clés et secrets réels doivent être fournis par un gestionnaire de secrets ou par l’environnement d’exécution; ne les commitez pas.
+- Les variables `VITE_*` sont publiques une fois compilées.
+- PostgreSQL et pgAdmin ont des ports publiés dans la configuration Compose; n’exposez pas ces ports publiquement sans règles réseau adaptées.
+- Les volumes contiennent les données locales. `docker compose down -v` est destructif pour ces volumes.
+- Le simulateur PSP n’est pas un prestataire de paiement réel.
+- La configuration WAF de développement ne remplace pas un audit, un HTTPS correctement configuré ni le durcissement d’un déploiement.
+
+## Documentation du projet
+
+| Sujet | Fichier |
+|---|---|
+| Vue d’ensemble, démarrage et contributions | `README.md` |
+| API Laravel | [backend/README.md](backend/README.md) |
+| PWA frontend | [frontend/README copy.md](frontend/README%20copy.md) |
+| Contrat API cible | [docs/openapi.yaml](docs/openapi.yaml) |
+| Décisions d’architecture | [docs/adr/](docs/adr/) |
+| Parcours métier | [docs/cas_d_utilisation/parcours.md](docs/cas_d_utilisation/parcours.md) |
+| Déploiement et services | [docker-compose.yml](docker-compose.yml) et [docker/](docker/) |
+
+## Contribuer
+
+1. Vérifiez l’état Git et la branche avant de modifier ou de committer.
+2. Consultez les routes et modèles existants avant d’ajouter un endpoint ou une migration.
+3. Validez les entrées et les autorisations côté serveur; ne vous fiez jamais uniquement au frontend.
+4. Ajoutez ou adaptez des tests couvrant le comportement et les refus d’accès.
+5. Gardez cohérents OpenAPI, backend, types frontend et documentation.
+6. Lancez les contrôles pertinents et ne déclarez comme réussis que les contrôles effectivement exécutés.
+7. Gardez les secrets hors des commits et distinguez les parcours de démonstration des intégrations réelles.
